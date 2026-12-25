@@ -3,7 +3,7 @@
 Fases que se ejecutan DENTRO de la máquina virtual. Fuera de una se niega a seguir.
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('Sign', 'TestMode', 'Install', 'Sound', 'VerifierOn', 'VerifierOff', 'Uninstall', 'Clean')][string]$Phase)
+param([Parameter(Mandatory)][ValidateSet('Sign', 'TestMode', 'Install', 'Microphone', 'Sound', 'VerifierOn', 'VerifierOff', 'Uninstall', 'Clean')][string]$Phase)
 
 $ErrorActionPreference = 'Stop'
 if ((Get-CimInstance Win32_ComputerSystem).Model -ne 'Virtual Machine') { throw 'Esto solo se ejecuta dentro de la máquina virtual de pruebas.' }
@@ -74,6 +74,14 @@ switch ($Phase) {
         Invoke-Console 'dispositivos'
         $ours = @((& $console dispositivos --json | Out-String | ConvertFrom-Json) | ForEach-Object { $_ } | Where-Object isOurs)
         if (($ours.kind | Sort-Object) -join ',' -ne 'Input,Output') { throw "Faltan extremos de sonido: $($ours.name -join ', ')" }
+    }
+    'Microphone' {
+        # El mismo permiso que se da en Configuración > Privacidad y seguridad > Micrófono.
+        $consent = 'SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
+        foreach ($key in "HKLM:\$consent", "HKCU:\$consent", "HKCU:\$consent\NonPackaged") {
+            if (-not (Test-Path $key)) { $null = New-Item $key -Force }
+            Set-ItemProperty $key -Name Value -Value Allow
+        }
     }
     'Sound' {
         $stamp = Get-Date -Format HHmmss

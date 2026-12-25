@@ -69,6 +69,7 @@ try {
 
     Invoke-Phase Sign
     Invoke-Phase TestMode
+    Invoke-Phase Microphone
     Restart-Guest
     Invoke-Phase Install
     Invoke-Phase Sound

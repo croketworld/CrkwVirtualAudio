@@ -11,7 +11,7 @@
 Un cable de audio virtual para Windows 11, de código abierto. Añade un altavoz que no suena en ningún sitio y un micrófono que devuelve lo que se reproduce en él.
 
 > [!WARNING]
-> **Versión 0.0.1, en desarrollo.** El controlador compila y supera el análisis de Microsoft, pero **todavía no se ha cargado en ningún Windows**. No lo instales en un equipo que te importe: pruébalo antes en una máquina virtual.
+> **Versión 0.0.1, en desarrollo.** El controlador se instala, suena y se desinstala bien en una máquina virtual con Windows Server 2025, pero **todavía no se ha probado en Windows 11, ni tras reiniciar, ni con Driver Verifier**. No lo instales en un equipo que te importe: pruébalo antes en una máquina virtual.
 
 **Índice:** [Para qué sirve](#para-qué-sirve) · [Cómo funciona](#cómo-funciona) · [Requisitos y firma](#requisitos-y-firma) · [Instalar y desinstalar](#instalar-y-desinstalar) · [Consola](#consola) · [Aplicación](#aplicación) · [Compilar](#compilar) · [Pruebas](#pruebas) · [Problemas](#problemas) · [Licencias](#licencias) · [Contribuir](#contribuir)
 
@@ -148,7 +148,9 @@ dotnet test --project tests\CrkwVirtualAudio.Tests
 
 Ninguna instala nada. Las primeras prueban el búfer del controlador en modo usuario, y validan el INF y el binario. Las segundas usan un Windows simulado que falla en cada paso, para comprobar que siempre se deshace todo.
 
-La prueba de verdad se hace en una máquina virtual de Hyper-V, con los guiones de [tests/vm](tests/vm):
+En cada cambio, [GitHub Actions](.github/workflows/pruebas.yml) compila todo y, en una máquina desechable, instala el controlador, reproduce un tono, lo graba por el altavoz y por el micrófono, compara frecuencia, nivel y continuidad, lo desinstala y busca restos. Lo hace dos veces seguidas.
+
+La prueba completa, con reinicios y en Windows 11, se hace en una máquina virtual de Hyper-V, con los guiones de [tests/vm](tests/vm):
 
 ```powershell
 .\tests\vm\Test-VmHost.ps1 -Iso Windows11.iso      # dice qué falta; no cambia nada
@@ -166,6 +168,7 @@ Crea un punto de control, instala, compara lo que suena con lo que graba el micr
 | «Windows no está en modo de prueba» | Mira [Requisitos y firma](#requisitos-y-firma) |
 | «Ya hay una instalación o restos» | `crkwaudio desinstalar` |
 | Ha dejado de oírse el sonido | Windows ha elegido el altavoz virtual: cámbialo en Configuración > Sistema > Sonido |
+| «Windows no deja usar el micrófono» | Permítelo en Configuración > Privacidad y seguridad > Micrófono, también para las aplicaciones de escritorio |
 | El micrófono graba silencio | Comprueba que el programa reproduce en *CrkwVirtualAudio* y que Windows le deja usar el micrófono |
 | Algo ha ido mal | [docs/ROLLBACK.md](docs/ROLLBACK.md) |
 
@@ -188,7 +191,7 @@ Abre una incidencia antes de un cambio grande. Trabaja en una rama que salga de 
 An open-source virtual audio cable for Windows 11. It adds a speaker that plays nowhere and a microphone that returns whatever is played on it.
 
 > [!WARNING]
-> **Version 0.0.1, under development.** The driver compiles and passes Microsoft's analysis, but **it has not yet been loaded on any Windows**. Do not install it on a computer you care about: try it in a virtual machine first.
+> **Version 0.0.1, under development.** The driver installs, plays and uninstalls correctly in a virtual machine running Windows Server 2025, but **it has not yet been tested on Windows 11, after a restart or with Driver Verifier**. Do not install it on a computer you care about: try it in a virtual machine first.
 
 **Contents:** [What it is for](#what-it-is-for) · [How it works](#how-it-works) · [Requirements and signing](#requirements-and-signing) · [Installing and uninstalling](#installing-and-uninstalling) · [Console](#console) · [Application](#application) · [Building](#building) · [Testing](#testing) · [Troubleshooting](#troubleshooting) · [Licences](#licences) · [Contributing](#contributing)
 
@@ -325,7 +328,9 @@ dotnet test --project tests\CrkwVirtualAudio.Tests
 
 Neither installs anything. The former tests the driver's buffer in user mode, and validates the INF and the binary. The latter uses a simulated Windows that fails at every step, to check that everything is always undone.
 
-The real test takes place in a Hyper-V virtual machine, with the scripts in [tests/vm](tests/vm):
+On every change, [GitHub Actions](.github/workflows/pruebas.yml) builds everything and, on a disposable machine, installs the driver, plays a tone, records it from the speaker and the microphone, compares frequency, level and continuity, uninstalls it and looks for remains. It does so twice in a row.
+
+The full test, with restarts and on Windows 11, takes place in a Hyper-V virtual machine, with the scripts in [tests/vm](tests/vm):
 
 ```powershell
 .\tests\vm\Test-VmHost.ps1 -Iso Windows11.iso      # says what is missing; changes nothing
@@ -343,6 +348,7 @@ It creates a checkpoint, installs, compares what is played with what the microph
 | "Windows is not in test mode" | See [Requirements and signing](#requirements-and-signing) |
 | "There is already an installation or remains" | `crkwaudio uninstall` |
 | The sound can no longer be heard | Windows has chosen the virtual speaker: change it in Settings > System > Sound |
+| "Windows does not allow the microphone to be used" | Allow it in Settings > Privacy & security > Microphone, for desktop apps too |
 | The microphone records silence | Check that the program plays on *CrkwVirtualAudio* and that Windows allows it to use the microphone |
 | Something went wrong | [docs/ROLLBACK.md](docs/ROLLBACK.md) |
 
