@@ -67,7 +67,8 @@ try {
     Copy-Item (Join-Path $PSScriptRoot 'Guest.ps1') C:\crkwva -ToSession $session
     Remove-PSSession $session
 
-    Invoke-Phase Prepare
+    Invoke-Phase Sign
+    Invoke-Phase TestMode
     Restart-Guest
     Invoke-Phase Install
     Invoke-Phase Sound

@@ -1,0 +1,71 @@
+name: Pruebas
+
+on:
+  push:
+    branches: [dev, feat/primera-version]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  windows:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 45
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Estado de Windows
+        id: windows
+        run: |
+          "Formato de git: $(git rev-parse --show-object-format)"
+          $boot = bcdedit.exe | Out-String
+          $boot
+          $secure = try { Confirm-SecureBootUEFI } catch { "no disponible: $($_.Exception.Message)" }
+          "Arranque seguro: $secure"
+          $active = $boot -match 'testsigning\s+Yes'
+          "Modo de prueba: $active"
+          "testmode=$($active.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Compilar el controlador
+        run: ./scripts/Build-Driver.ps1 -Configuration Debug, Release -Analyze
+
+      - name: Probar el búfer, el INF y el binario
+        run: |
+          ./scripts/Test-Driver.ps1 -Configuration Debug
+          ./scripts/Test-Driver.ps1 -Configuration Release
+
+      - name: Compilar y probar la solución
+        run: |
+          dotnet build CrkwVirtualAudio.slnx -c Release
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet test --project tests/CrkwVirtualAudio.Tests -c Release --no-build
+
+      - name: Publicar la aplicación, sin firmar
+        run: ./scripts/Publish-App.ps1
+
+      # La firma de prueba, el certificado y el controlador no salen de esta máquina.
+      - name: Instalar el controlador y probar el sonido
+        if: steps.windows.outputs.testmode == 'true'
+        timeout-minutes: 15
+        run: ./tests/vm/Runner.ps1 -App artifacts/app -Results artifacts/runner
+
+      - name: Guardar grabaciones y registros
+        if: always() && steps.windows.outputs.testmode == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados
+          path: artifacts/runner
+          if-no-files-found: ignore
+          retention-days: 14

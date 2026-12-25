@@ -3,7 +3,7 @@
 Fases que se ejecutan DENTRO de la máquina virtual. Fuera de una se niega a seguir.
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('Prepare', 'Install', 'Sound', 'VerifierOn', 'VerifierOff', 'Uninstall', 'Clean')][string]$Phase)
+param([Parameter(Mandatory)][ValidateSet('Sign', 'TestMode', 'Install', 'Sound', 'VerifierOn', 'VerifierOff', 'Uninstall', 'Clean')][string]$Phase)
 
 $ErrorActionPreference = 'Stop'
 if ((Get-CimInstance Win32_ComputerSystem).Model -ne 'Virtual Machine') { throw 'Esto solo se ejecuta dentro de la máquina virtual de pruebas.' }
@@ -16,7 +16,8 @@ function Invoke-Console([string[]]$Arguments, [int]$Expected = 0) {
     if ($LASTEXITCODE -ne $Expected) { throw "crkwaudio $Arguments devuelve $LASTEXITCODE y se esperaba $Expected." }
 }
 
-# Proporción de la energía que está en la frecuencia, y cortes entre el principio y el final del tono.
+# Pureza: proporción de la energía que está en la frecuencia. Nivel: amplitud del tono. Cortes: silencios de 1 ms.
+# Saltos: cambios de fase entre bloques de 10 ms, que delatan muestras perdidas o repetidas aunque no haya silencio.
 function Measure-Tone([string]$Path, [double]$Frequency) {
     $bytes = [IO.File]::ReadAllBytes($Path)
     $data = [Text.Encoding]::ASCII.GetString($bytes, 0, 200).IndexOf('data') + 8
@@ -26,14 +27,20 @@ function Measure-Tone([string]$Path, [double]$Frequency) {
     $first = 0; while ($first -lt $count -and [Math]::Abs($samples[$first]) -lt 0.01) { $first++ }
     $last = $count - 1; while ($last -gt $first -and [Math]::Abs($samples[$last]) -lt 0.01) { $last-- }
     $from = $first + 4800; $to = $last - 4800
-    if ($to -le $from) { return @{ seconds = 0; purity = 0; gaps = 0 } }
-    $energy = 0.0; $sin = 0.0; $cos = 0.0; $gaps = 0; $quiet = 0
+    if ($to -le $from) { return @{ seconds = 0; purity = 0; level = 0; gaps = 0; jumps = 0 } }
+    $energy = 0.0; $sin = 0.0; $cos = 0.0; $gaps = 0; $quiet = 0; $jumps = 0; $blockSin = 0.0; $blockCos = 0.0; $previous = $null
     for ($i = $from; $i -lt $to; $i++) {
         $x = $samples[$i]; $angle = 2 * [Math]::PI * $Frequency * $i / 48000
-        $energy += $x * $x; $sin += $x * [Math]::Sin($angle); $cos += $x * [Math]::Cos($angle)
+        $partSin = $x * [Math]::Sin($angle); $partCos = $x * [Math]::Cos($angle)
+        $energy += $x * $x; $sin += $partSin; $cos += $partCos; $blockSin += $partSin; $blockCos += $partCos
+        if (($i - $from) % 480 -eq 479) {
+            $phase = [Math]::Atan2($blockCos, $blockSin)
+            if ($null -ne $previous -and [Math]::Abs([Math]::IEEERemainder($phase - $previous, 2 * [Math]::PI)) -gt 0.05) { $jumps++ }
+            $previous = $phase; $blockSin = 0.0; $blockCos = 0.0
+        }
         if ([Math]::Abs($x) -lt 0.001) { $quiet++; if ($quiet -eq 48) { $gaps++ } } else { $quiet = 0 }
     }
-    @{ seconds = ($last - $first) / 48000; purity = 2 * ($sin * $sin + $cos * $cos) / ($energy * ($to - $from)); gaps = $gaps }
+    @{ seconds = ($last - $first) / 48000; purity = 2 * ($sin * $sin + $cos * $cos) / ($energy * ($to - $from)); level = 2 * [Math]::Sqrt($sin * $sin + $cos * $cos) / ($to - $from); gaps = $gaps; jumps = $jumps }
 }
 
 function Set-Verifier([string[]]$Arguments) {
@@ -43,22 +50,30 @@ function Set-Verifier([string[]]$Arguments) {
 }
 
 switch ($Phase) {
-    'Prepare' {
+    'Sign' {
         $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=CrkwVirtualAudio pruebas en VM' -CertStoreLocation Cert:\LocalMachine\My
         foreach ($name in 'Root', 'TrustedPublisher') {
             $store = [Security.Cryptography.X509Certificates.X509Store]::new($name, 'LocalMachine')
             $store.Open('ReadWrite'); $store.Add($certificate); $store.Close()
         }
-        $signature = Set-AuthenticodeSignature (Join-Path $PSScriptRoot 'driver\CrkwVirtualAudio.cat') $certificate -HashAlgorithm SHA256
-        if ($signature.Status -ne 'Valid') { throw "No se ha podido firmar el catálogo: $($signature.StatusMessage)" }
+        # La firma no cambia el resumen del .sys que guarda el catálogo.
+        foreach ($name in 'sys', 'cat') {
+            $signature = Set-AuthenticodeSignature (Join-Path $PSScriptRoot "driver\CrkwVirtualAudio.$name") $certificate -HashAlgorithm SHA256
+            if ($signature.Status -ne 'Valid') { throw "No se ha podido firmar el .${name}: $($signature.StatusMessage)" }
+        }
+    }
+    'TestMode' {
         & bcdedit.exe -set TESTSIGNING ON
         if ($LASTEXITCODE) { throw 'No se ha podido activar el modo de prueba.' }
     }
     'Install' {
         Invoke-Console 'estado'
         Invoke-Console 'instalar', '--simular'
-        Invoke-Console 'instalar'
+        Invoke-Console 'instalar', '--aceptar-controlador-de-prueba'
         Invoke-Console 'instalar' -Expected 4
+        Invoke-Console 'dispositivos'
+        $ours = @((& $console dispositivos --json | Out-String | ConvertFrom-Json) | ForEach-Object { $_ } | Where-Object isOurs)
+        if (($ours.kind | Sort-Object) -join ',' -ne 'Input,Output') { throw "Faltan extremos de sonido: $($ours.name -join ', ')" }
     }
     'Sound' {
         $stamp = Get-Date -Format HHmmss
@@ -72,15 +87,15 @@ switch ($Phase) {
         )
         $null = $recordings.Handle # Sin esto no se puede leer después el código de salida.
         Start-Sleep -Seconds 1
-        Invoke-Console 'tono', '--frecuencia', '1000', '--segundos', '4'
+        Invoke-Console 'tono', '--frecuencia', '1000', '--segundos', '4', '--volumen', '0.25'
         $recordings | Wait-Process -Timeout 60
         if ($recordings.ExitCode | Where-Object { $_ }) { throw 'Ha fallado una grabación.' }
 
         if ([BitConverter]::ToString([IO.File]::ReadAllBytes($silence), 60) -match '[1-9A-F]') { throw 'El micrófono no está en silencio cuando no suena nada.' }
         foreach ($file in $speaker, $microphone) {
             $tone = Measure-Tone $file 1000
-            "$(Split-Path $file -Leaf): $($tone.seconds) s, pureza $($tone.purity), cortes $($tone.gaps)"
-            if ($tone.seconds -lt 3.8 -or $tone.purity -lt 0.95 -or $tone.gaps) { throw "El tono no llega bien a $file." }
+            "$(Split-Path $file -Leaf): $($tone.seconds) s, pureza $($tone.purity), nivel $($tone.level), cortes $($tone.gaps), saltos $($tone.jumps)"
+            if ($tone.seconds -lt 3.8 -or $tone.purity -lt 0.99 -or [Math]::Abs($tone.level - 0.25) -gt 0.0125 -or $tone.gaps -or $tone.jumps) { throw "El tono no llega bien a $file." }
         }
     }
     'VerifierOn' { Set-Verifier '/standard', '/driver', 'CrkwVirtualAudio.sys' }
