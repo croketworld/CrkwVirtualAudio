@@ -57,7 +57,20 @@ internal sealed class MainViewModel(VirtualAudio virtualAudio, IElevatedConsole 
 
     public bool HasResults => Results.Count > 0;
 
-    public IReadOnlyList<DeviceChoice> Devices { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<DeviceChoice> Devices
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            Raise(nameof(DevicesHint));
+        }
+    } = [];
+
+    /// <summary>Lo que se lee en la lista mientras no hay nada elegido.</summary>
+    public string DevicesHint => Devices.Count > 0
+        ? Localized.Of("Elige uno", "Choose one")
+        : Localized.Of("No hay altavoces ni micrófonos activos", "No active speakers or microphones");
 
     /// <summary>Dispositivo de las pruebas. Empieza en el altavoz virtual; si no está, no se elige ninguno.</summary>
     public DeviceChoice? Selected

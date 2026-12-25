@@ -51,6 +51,16 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task Sin_dispositivos_la_lista_lo_dice()
+    {
+        await _model.RefreshAsync();
+        Assert.Equal(Localized.Of("Elige uno", "Choose one"), _model.DevicesHint);
+        _audio.Endpoints.Clear();
+        await _model.RefreshAsync();
+        Assert.Equal(Localized.Of("No hay altavoces ni micrófonos activos", "No active speakers or microphones"), _model.DevicesHint);
+    }
+
+    [Fact]
     public async Task Conserva_el_dispositivo_elegido_al_actualizar()
     {
         await _model.RefreshAsync();

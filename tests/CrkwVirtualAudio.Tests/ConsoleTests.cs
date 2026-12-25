@@ -103,6 +103,26 @@ public sealed class ConsoleTests : IDisposable
     [Fact]
     public async Task Un_nombre_ambiguo_no_vale() => Assert.Equal(ExitCode.NoDevice, await Run("medir --dispositivo a --segundos 0.1"));
 
+    [Theory]
+    [InlineData("es", "No hay altavoces ni micrófonos activos.")]
+    [InlineData("en", "No active speakers or microphones.")]
+    public async Task Sin_dispositivos_lo_dice(string language, string expected)
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        _audio.Endpoints.Clear();
+        Assert.Equal(ExitCode.Success, await Run("dispositivos"));
+        Assert.Contains(expected, _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("", "--help")]
+    [InlineData("tono --dispositivo nadie", "crkwaudio d")]
+    public async Task Un_error_dice_como_seguir(string command, string expected)
+    {
+        _ = await Run(command);
+        Assert.Contains(expected, _errors.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Grabar_no_sobrescribe()
     {

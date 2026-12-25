@@ -17,7 +17,7 @@ public static class Prechecks
     /// <summary>Comprobación de que es una máquina virtual o se ha aceptado el controlador de prueba.</summary>
     public const string Computer = "computer";
 
-    /// <summary>Evalúa todas.</summary>
+    /// <summary>Evalúa todas. Si el paquete no vale, su firma no se mira: el motivo es el paquete.</summary>
     /// <param name="state">Estado de Windows.</param>
     /// <param name="package">Paquete que se quiere instalar.</param>
     /// <param name="installed">Lo que ya hay.</param>
@@ -27,8 +27,7 @@ public static class Prechecks
         CheckAdministrator(state),
         CheckWindows(state),
         new("package", package.Problem is null, package.Problem ?? Localized.Of($"Paquete completo, versión {package.Version}.", $"Package complete, version {package.Version}.")),
-        CheckSignature(state, package),
-        CheckRealComputer(state, package, allowTestDriver),
+        .. package.Problem is null ? [CheckSignature(state, package), CheckRealComputer(state, package, allowTestDriver)] : Array.Empty<CheckResult>(),
         CheckNotInstalled(installed),
         new("restart", !state.RestartPending, state.RestartPending
             ? Localized.Of("Windows espera un reinicio. Reinicia y vuelve a intentarlo.", "Windows is waiting for a restart. Restart and try again.")

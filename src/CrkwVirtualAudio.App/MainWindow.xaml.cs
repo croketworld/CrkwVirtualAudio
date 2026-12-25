@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using CrkwVirtualAudio.Installation;
+using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -12,14 +15,18 @@ internal sealed partial class MainWindow : Window
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(60) };
     private readonly Action<Preferences> _reopen;
+    private readonly MainWindow? _previous;
     private Preferences _preferences;
     private bool _closed;
 
-    public MainWindow(Preferences preferences, Action<Preferences> reopen)
+    /// <summary>Si sustituye a otra ventana, sigue en su sitio y con lo que se había escrito y elegido.</summary>
+    public MainWindow(Preferences preferences, Action<Preferences> reopen, MainWindow? previous = null)
     {
-        (_preferences, _reopen) = (preferences, reopen);
+        (_preferences, _reopen, _previous) = (preferences, reopen, previous);
+        Model = previous?.Model ?? new(new VirtualAudio(), new ElevatedConsole());
         InitializeComponent();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
+        SetSize();
         SetTexts();
         SetChoices();
         _timer.Tick += OnTick;
@@ -28,7 +35,7 @@ internal sealed partial class MainWindow : Window
         Root.Loaded += OnLoaded;
     }
 
-    internal MainViewModel Model { get; } = new(new VirtualAudio(), new ElevatedConsole());
+    internal MainViewModel Model { get; }
 
     internal static InfoBarSeverity SeverityOf(MessageKind kind) => kind switch
     {
@@ -43,8 +50,10 @@ internal sealed partial class MainWindow : Window
         DriverTitle.Text = Localized.Of("Controlador", "Driver");
         SoundTitle.Text = Localized.Of("Probar el sonido", "Test the sound");
         DeviceBox.Header = Localized.Of("Altavoz o micrófono", "Speaker or microphone");
-        DeviceBox.PlaceholderText = Localized.Of("Elige uno", "Choose one");
         PackageBox.Header = Localized.Of("Carpeta del controlador", "Driver folder");
+
+        // En el XAML, 0,1 se guarda con menos precisión y el lector de pantalla leería 0,10000000149.
+        (ToneSecondsBox.Minimum, ListenSecondsBox.Minimum) = (0.1, 0.1);
         FrequencyBox.Header = Localized.Of("Frecuencia del tono (Hz)", "Tone frequency (Hz)");
         VolumeBox.Header = Localized.Of("Volumen del tono (%)", "Tone volume (%)");
         ToneSecondsBox.Header = Localized.Of("Duración del tono (s)", "Tone length (s)");
@@ -61,9 +70,10 @@ internal sealed partial class MainWindow : Window
         SetButton(MeasureButton, Localized.Of("Medir el volumen", "Measure the level"), "M");
         SetButton(StopButton, Localized.Of("Parar", "Stop"), Localized.Of("P", "S"));
         SetButton(FolderButton, Localized.Of("Elegir…", "Choose…"), "E", Localized.Of("Elegir la carpeta de las grabaciones", "Choose the recordings folder"));
-        AutomationProperties.SetName(LanguageBox, Localized.Of("Idioma", "Language"));
-        AutomationProperties.SetName(ThemeBox, Localized.Of("Tema", "Theme"));
-        AutomationProperties.SetName(Level, Localized.Of("Volumen actual", "Current level"));
+        LanguageBox.Header = Localized.Of("Idioma", "Language");
+        ThemeBox.Header = Localized.Of("Tema", "Theme");
+        LevelTitle.Text = Localized.Of("Volumen actual", "Current level");
+        AutomationProperties.SetLabeledBy(Level, LevelTitle);
         AutomationProperties.SetName(Busy, Localized.Of("Trabajando", "Working"));
     }
 
@@ -83,23 +93,42 @@ internal sealed partial class MainWindow : Window
         ThemeBox.Items.Add(new ComboBoxItem { Content = Localized.Of("Oscuro", "Dark"), Tag = nameof(ElementTheme.Dark) });
         ElementTheme theme = Enum.Parse<ElementTheme>(_preferences.Theme);
         ThemeBox.SelectedIndex = (int)theme;
-        Root.RequestedTheme = theme;
+        SetTheme(theme);
     }
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    // La barra del título es de Windows y no sigue sola al tema elegido.
+    private void SetTheme(ElementTheme theme)
     {
-        Root.Loaded -= OnLoaded;
+        Root.RequestedTheme = theme;
+        AppWindow.TitleBar.PreferredTheme = theme switch
+        {
+            ElementTheme.Light => TitleBarTheme.Light,
+            ElementTheme.Dark => TitleBarTheme.Dark,
+            _ => TitleBarTheme.UseDefaultAppMode,
+        };
+    }
 
+    private void SetSize()
+    {
         // Las ventanas se miden en píxeles: sin la escala, a 150 % saldría pequeña.
-        double scale = Root.XamlRoot.RasterizationScale;
+        double scale = GetDpiForWindow(Win32Interop.GetWindowFromWindowId(AppWindow.Id)) / 96.0;
         RectInt32 screen = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
-        AppWindow.Resize(new SizeInt32(Math.Min((int)(800 * scale), screen.Width), Math.Min((int)(980 * scale), screen.Height)));
+
+        // Centrada: donde la pone Windows, en una pantalla pequeña se saldría por abajo.
+        (int width, int height) = (Math.Min((int)(800 * scale), screen.Width), Math.Min((int)(980 * scale), screen.Height));
+        AppWindow.MoveAndResize(_previous is null
+            ? new RectInt32(screen.X + ((screen.Width - width) / 2), screen.Y + ((screen.Height - height) / 2), width, height)
+            : new RectInt32(_previous.AppWindow.Position.X, _previous.AppWindow.Position.Y, _previous.AppWindow.Size.Width, _previous.AppWindow.Size.Height));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.PreferredMinimumWidth = Math.Min((int)(600 * scale), screen.Width);
             presenter.PreferredMinimumHeight = Math.Min((int)(400 * scale), screen.Height);
         }
+    }
 
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Root.Loaded -= OnLoaded;
         await Model.RefreshAsync().ConfigureAwait(true);
     }
 
@@ -144,7 +173,7 @@ internal sealed partial class MainWindow : Window
         }
 
         _preferences = _preferences with { Theme = theme };
-        Root.RequestedTheme = Enum.Parse<ElementTheme>(theme);
+        SetTheme(Enum.Parse<ElementTheme>(theme));
         if (_preferences.Save() is { } problem)
         {
             Model.Tell(MessageKind.Warning, problem);
@@ -159,19 +188,36 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnRefresh(object sender, RoutedEventArgs e) => await Model.RefreshAsync().ConfigureAwait(true);
+    private async void OnRefresh(object sender, RoutedEventArgs e) => await KeepFocusAsync(sender, Model.RefreshAsync()).ConfigureAwait(true);
 
-    private async void OnTone(object sender, RoutedEventArgs e) => await Model.PlayToneAsync().ConfigureAwait(true);
+    private async void OnTone(object sender, RoutedEventArgs e) => await KeepFocusAsync(sender, Model.PlayToneAsync()).ConfigureAwait(true);
 
-    private async void OnMeasure(object sender, RoutedEventArgs e) => await Model.MeasureAsync().ConfigureAwait(true);
+    private async void OnMeasure(object sender, RoutedEventArgs e) => await KeepFocusAsync(sender, Model.MeasureAsync()).ConfigureAwait(true);
 
-    private async void OnRecord(object sender, RoutedEventArgs e) => await Model.RecordAsync(DateTime.Now).ConfigureAwait(true);
+    private async void OnRecord(object sender, RoutedEventArgs e) => await KeepFocusAsync(sender, Model.RecordAsync(DateTime.Now)).ConfigureAwait(true);
+
+    // Mientras trabaja, el botón se apaga y el foco saltaría a otro sitio: va a Parar, si se puede, y luego vuelve.
+    private async Task KeepFocusAsync(object sender, Task work)
+    {
+        if (Model.CanStop)
+        {
+            _ = StopButton.Focus(FocusState.Programmatic);
+        }
+
+        await work.ConfigureAwait(true);
+        Control control = (Control)sender;
+        _ = control.Focus(FocusState.Programmatic);
+
+        // El aviso quita sitio a lo demás: sin esto, taparía el botón que se acaba de pulsar.
+        Root.UpdateLayout();
+        control.StartBringIntoView();
+    }
 
     private void OnStop(object sender, RoutedEventArgs e) => Model.Stop();
 
-    private async void OnPackageFolder(object sender, RoutedEventArgs e) => await ChooseFolderAsync(folder => Model.PackageFolder = folder).ConfigureAwait(true);
+    private async void OnPackageFolder(object sender, RoutedEventArgs e) => await KeepFocusAsync(sender, ChooseFolderAsync(folder => Model.PackageFolder = folder)).ConfigureAwait(true);
 
-    private async void OnRecordingFolder(object sender, RoutedEventArgs e) => await ChooseFolderAsync(folder => Model.RecordingFolder = folder).ConfigureAwait(true);
+    private async void OnRecordingFolder(object sender, RoutedEventArgs e) => await KeepFocusAsync(sender, ChooseFolderAsync(folder => Model.RecordingFolder = folder)).ConfigureAwait(true);
 
     private Task ChooseFolderAsync(Action<string> use) => Model.WorkAsync(async () =>
     {
@@ -183,7 +229,9 @@ internal sealed partial class MainWindow : Window
 
     private async void OnInstall(object sender, RoutedEventArgs e)
     {
-        if (await Model.PreviewInstallAsync().ConfigureAwait(true) is not { } preview)
+        Task<OperationResult?> work = Model.PreviewInstallAsync();
+        await KeepFocusAsync(sender, work).ConfigureAwait(true);
+        if (await work.ConfigureAwait(true) is not { } preview)
         {
             return;
         }
@@ -200,6 +248,10 @@ internal sealed partial class MainWindow : Window
         {
             content.Children.Add(Line(Localized.Of("Windows pedirá permisos de administrador. Si algo falla, se deshace todo.", "Windows will ask for administrator rights. If anything fails, everything is undone.")));
         }
+        else
+        {
+            content.Children.Add(Line(Localized.Of("El README explica cada caso en «Problemas».", "The README explains every case under 'Troubleshooting'.")));
+        }
 
         ContentDialog dialog = Dialog(plan.IsPossible ? Localized.Of("Instalar el controlador", "Install the driver") : Localized.Of("No se puede instalar", "It cannot be installed"), content, plan.IsPossible ? Localized.Of("Instalar", "Install") : null);
         dialog.IsPrimaryButtonEnabled = !plan.NeedsAcceptance;
@@ -207,12 +259,15 @@ internal sealed partial class MainWindow : Window
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
             await Model.InstallAsync(accept.IsChecked == true).ConfigureAwait(true);
+            FocusDriver();
         }
     }
 
     private async void OnUninstall(object sender, RoutedEventArgs e)
     {
-        if (await Model.PreviewUninstallAsync().ConfigureAwait(true) is not { } preview)
+        Task<OperationResult?> work = Model.PreviewUninstallAsync();
+        await KeepFocusAsync(sender, work).ConfigureAwait(true);
+        if (await work.ConfigureAwait(true) is not { } preview)
         {
             return;
         }
@@ -222,8 +277,12 @@ internal sealed partial class MainWindow : Window
         if (await Dialog(Localized.Of("Desinstalar el controlador", "Uninstall the driver"), content, Localized.Of("Desinstalar", "Uninstall")).ShowAsync() == ContentDialogResult.Primary)
         {
             await Model.UninstallAsync().ConfigureAwait(true);
+            FocusDriver();
         }
     }
+
+    // Tras instalar, el botón que sirve es el otro.
+    private void FocusDriver() => _ = (Model.CanUninstall ? UninstallButton : InstallButton).Focus(FocusState.Programmatic);
 
     private static StackPanel Lines(IEnumerable<string> lines)
     {
@@ -237,6 +296,10 @@ internal sealed partial class MainWindow : Window
     }
 
     private static TextBlock Line(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+
+    [LibraryImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial uint GetDpiForWindow(nint window);
 
     private ContentDialog Dialog(string title, UIElement content, string? action) => new()
     {

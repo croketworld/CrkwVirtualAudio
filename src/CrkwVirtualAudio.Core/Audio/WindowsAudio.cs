@@ -9,6 +9,9 @@ namespace CrkwVirtualAudio.Audio;
 public sealed class WindowsAudio : IAudioSystem
 {
     private const int AccessDenied = unchecked((int)0x80070005);
+    private const int DeviceLost = unchecked((int)0x88890004);
+    private const int ServiceStopped = unchecked((int)0x88890010);
+    private const int NotFound = unchecked((int)0x80070490);
     private static readonly TimeSpan Tolerance = TimeSpan.FromMilliseconds(50);
     private static readonly WaveFormat Format = new(48_000, 16, 2);
 
@@ -62,6 +65,18 @@ public sealed class WindowsAudio : IAudioSystem
     /// <inheritdoc/>
     public async Task PlayToneAsync(string endpointId, ToneOptions tone, CancellationToken cancellationToken)
     {
+        try
+        {
+            await PlayAsync(endpointId, tone, cancellationToken).ConfigureAwait(false);
+        }
+        catch (COMException error) when (Explain(error) is { } explained)
+        {
+            throw explained;
+        }
+    }
+
+    private static async Task PlayAsync(string endpointId, ToneOptions tone, CancellationToken cancellationToken)
+    {
         using MMDeviceEnumerator enumerator = new();
         using MMDevice device = enumerator.GetDevice(endpointId);
         using MemoryStream samples = new(tone.Render());
@@ -89,9 +104,9 @@ public sealed class WindowsAudio : IAudioSystem
             _ = await ListenAsync(capture, (buffer, _) => peak = Math.Max(peak, PeakOf(buffer)), duration, cancellationToken).ConfigureAwait(false);
             return peak;
         }
-        catch (CoreAudioException error) when (error.HResult == AccessDenied)
+        catch (COMException error) when (Explain(error) is { } explained)
         {
-            throw Explain(error);
+            throw explained;
         }
     }
 
@@ -102,7 +117,7 @@ public sealed class WindowsAudio : IAudioSystem
         try
         {
             using WasapiRecorder capture = await OpenAsync(endpointId).ConfigureAwait(false);
-            using FileStream file = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+            using FileStream file = Create(path);
             created = true;
             using WaveFileWriter writer = new(file, Format);
             float peak = 0;
@@ -119,15 +134,15 @@ public sealed class WindowsAudio : IAudioSystem
             WriteSilence(writer, MissingFrames(elapsed, writer.Length / Format.BlockAlign, TimeSpan.Zero));
             return new(path, writer.TotalTime.TotalSeconds, peak);
         }
-        catch (CoreAudioException error) when (error.HResult == AccessDenied)
+        catch (COMException error) when (Explain(error) is { } explained)
         {
             // Windows lo deniega al empezar, con el archivo recién creado y vacío: se quita para poder repetir.
-            if (created)
+            if (created && error.HResult == AccessDenied)
             {
                 File.Delete(path);
             }
 
-            throw Explain(error);
+            throw explained;
         }
     }
 
@@ -197,13 +212,35 @@ public sealed class WindowsAudio : IAudioSystem
         return peak;
     }
 
-    /// <summary>Explica cómo permitir el micrófono cuando Windows lo deniega.</summary>
-    internal static UnauthorizedAccessException Explain(CoreAudioException denied) => new(
-        Localized.Of(
-            "Windows no deja usar el micrófono. Permítelo en Configuración > Privacidad y seguridad > Micrófono, también para las aplicaciones de escritorio.",
-            "Windows does not allow the microphone to be used. Allow it in Settings > Privacy & security > Microphone, for desktop apps too."),
-        denied);
+    /// <summary>Crea el archivo. Los dos fallos más corrientes se explican en el idioma de la interfaz.</summary>
+    internal static FileStream Create(string path)
+    {
+        try
+        {
+            return new(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+        }
+        catch (DirectoryNotFoundException error)
+        {
+            throw new DirectoryNotFoundException(Localized.Of($"No existe la carpeta «{Path.GetDirectoryName(path)}».", $"The folder '{Path.GetDirectoryName(path)}' does not exist."), error);
+        }
+        catch (UnauthorizedAccessException error)
+        {
+            throw new UnauthorizedAccessException(Localized.Of($"No tienes permiso para guardar en «{Path.GetDirectoryName(path)}».", $"You do not have permission to save in '{Path.GetDirectoryName(path)}'."), error);
+        }
+    }
 
+    /// <summary>Explica los fallos corrientes en el idioma de la interfaz. De los demás, <c>null</c>.</summary>
+    internal static Exception? Explain(COMException error) => error.HResult switch
+    {
+        AccessDenied => new UnauthorizedAccessException(
+            Localized.Of(
+                "Windows no deja usar el micrófono. Permítelo en Configuración > Privacidad y seguridad > Micrófono, también para las aplicaciones de escritorio.",
+                "Windows does not allow the microphone to be used. Allow it in Settings > Privacy & security > Microphone, for desktop apps too."),
+            error),
+        DeviceLost or NotFound => new InvalidOperationException(Localized.Of("El dispositivo se ha desconectado o ha cambiado. Actualiza la lista y vuelve a elegirlo.", "The device has been disconnected or has changed. Refresh the list and choose it again."), error),
+        ServiceStopped => new InvalidOperationException(Localized.Of("El servicio de sonido de Windows está parado.", "The Windows audio service is stopped."), error),
+        _ => null,
+    };
     private static void Complete(TaskCompletionSource source, Exception? error)
     {
         if (error is null)

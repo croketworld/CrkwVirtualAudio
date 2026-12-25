@@ -6,78 +6,91 @@
   <Window.SystemBackdrop>
     <MicaBackdrop />
   </Window.SystemBackdrop>
-  <ScrollViewer x:Name="Root">
-    <StackPanel MaxWidth="720" Padding="24" Spacing="16">
-      <Grid ColumnSpacing="12">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <Image Width="40" Height="40" Source="ms-appx:///Assets/logo.png" AutomationProperties.AccessibilityView="Raw" />
-        <TextBlock Grid.Column="1" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" Style="{StaticResource SubtitleTextBlockStyle}" Text="CrkwVirtualAudio" TextTrimming="CharacterEllipsis" />
-        <ComboBox x:Name="LanguageBox" Grid.Column="2" MinWidth="130" IsEnabled="{x:Bind Model.IsIdle, Mode=OneWay}" SelectionChanged="OnLanguageChanged">
-          <ComboBoxItem Content="Español" Tag="es" />
-          <ComboBoxItem Content="English" Tag="en" />
-        </ComboBox>
-        <ComboBox x:Name="ThemeBox" Grid.Column="3" MinWidth="130" SelectionChanged="OnThemeChanged" />
+  <Grid x:Name="Root">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+      <!-- Sin esta rejilla, al encoger la ventana el contenido se sale por la derecha. -->
+      <Grid>
+        <StackPanel MaxWidth="720" Padding="24" Spacing="16">
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Image Width="40" Height="40" Source="ms-appx:///Assets/logo.png" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" Style="{StaticResource SubtitleTextBlockStyle}" Text="CrkwVirtualAudio" TextTrimming="CharacterEllipsis" />
+            <ComboBox x:Name="LanguageBox" Grid.Column="2" MinWidth="130" IsEnabled="{x:Bind Model.IsIdle, Mode=OneWay}" SelectionChanged="OnLanguageChanged">
+              <ComboBoxItem Content="Español" Tag="es" />
+              <ComboBoxItem Content="English" Tag="en" />
+            </ComboBox>
+            <ComboBox x:Name="ThemeBox" Grid.Column="3" MinWidth="130" SelectionChanged="OnThemeChanged" />
+          </Grid>
+
+          <ItemsControl IsTabStop="False" ItemsSource="{x:Bind Model.Results, Mode=OneWay}" ItemTemplate="{StaticResource LineTemplate}" Visibility="{x:Bind Model.HasResults, Mode=OneWay}" />
+
+          <StackPanel Style="{StaticResource CardStyle}">
+            <TextBlock x:Name="DriverTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind Model.Headline, Mode=OneWay}" TextWrapping="Wrap" />
+            <ItemsControl IsTabStop="False" ItemsSource="{x:Bind Model.Details, Mode=OneWay}" ItemTemplate="{StaticResource LineTemplate}" />
+            <Grid ColumnSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBox x:Name="PackageBox" IsReadOnly="True" Text="{x:Bind Model.PackageFolder, Mode=OneWay}" />
+              <Button x:Name="PackageButton" Grid.Column="1" VerticalAlignment="Bottom" Click="OnPackageFolder" IsEnabled="{x:Bind Model.CanInstall, Mode=OneWay}" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="InstallButton" Click="OnInstall" IsEnabled="{x:Bind Model.CanInstall, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" />
+              <Button x:Name="UninstallButton" Click="OnUninstall" IsEnabled="{x:Bind Model.CanUninstall, Mode=OneWay}" />
+              <Button x:Name="RefreshButton" Click="OnRefresh" IsEnabled="{x:Bind Model.IsIdle, Mode=OneWay}" />
+            </StackPanel>
+          </StackPanel>
+
+          <StackPanel Style="{StaticResource CardStyle}">
+            <TextBlock x:Name="SoundTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ComboBox x:Name="DeviceBox" HorizontalAlignment="Stretch" PlaceholderText="{x:Bind Model.DevicesHint, Mode=OneWay}" IsEnabled="{x:Bind Model.IsIdle, Mode=OneWay}" ItemsSource="{x:Bind Model.Devices, Mode=OneWay}" SelectedItem="{x:Bind Model.Selected, Mode=OneWay}" SelectionChanged="OnDeviceChanged" />
+            <StackPanel Spacing="8">
+              <TextBlock x:Name="LevelTitle" />
+              <ProgressBar x:Name="Level" Maximum="100" />
+            </StackPanel>
+            <Grid ColumnSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <NumberBox x:Name="FrequencyBox" LargeChange="100" Maximum="20000" Minimum="20" SmallChange="10" SpinButtonPlacementMode="Inline" Value="{x:Bind Model.Frequency, Mode=TwoWay}" />
+              <NumberBox x:Name="VolumeBox" Grid.Column="1" Maximum="50" Minimum="0" SpinButtonPlacementMode="Inline" Value="{x:Bind Model.Volume, Mode=TwoWay}" />
+              <NumberBox x:Name="ToneSecondsBox" Grid.Column="2" Maximum="60" SpinButtonPlacementMode="Inline" Value="{x:Bind Model.ToneSeconds, Mode=TwoWay}" />
+            </Grid>
+            <Button x:Name="ToneButton" Click="OnTone" IsEnabled="{x:Bind Model.CanPlay, Mode=OneWay}" />
+            <Grid ColumnSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <NumberBox x:Name="ListenSecondsBox" Maximum="3600" SpinButtonPlacementMode="Inline" Value="{x:Bind Model.ListenSeconds, Mode=TwoWay}" />
+              <TextBox x:Name="FolderBox" Grid.Column="1" IsReadOnly="True" Text="{x:Bind Model.RecordingFolder, Mode=OneWay}" />
+              <Button x:Name="FolderButton" Grid.Column="2" VerticalAlignment="Bottom" Click="OnRecordingFolder" IsEnabled="{x:Bind Model.IsIdle, Mode=OneWay}" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="RecordButton" Click="OnRecord" IsEnabled="{x:Bind Model.CanListen, Mode=OneWay}" />
+              <Button x:Name="MeasureButton" Click="OnMeasure" IsEnabled="{x:Bind Model.CanListen, Mode=OneWay}" />
+              <Button x:Name="StopButton" Click="OnStop" IsEnabled="{x:Bind Model.CanStop, Mode=OneWay}" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
       </Grid>
-
-      <ProgressBar x:Name="Busy" IsIndeterminate="{x:Bind Model.IsBusy, Mode=OneWay}" Visibility="{x:Bind Model.IsBusy, Mode=OneWay}" />
-      <InfoBar IsOpen="{x:Bind Model.HasMessage, Mode=OneWay}" IsClosable="False" Message="{x:Bind Model.Message, Mode=OneWay}" Severity="{x:Bind local:MainWindow.SeverityOf(Model.Kind), Mode=OneWay}" xmlns:local="using:CrkwVirtualAudio.App" />
-      <ItemsControl IsTabStop="False" ItemsSource="{x:Bind Model.Results, Mode=OneWay}" ItemTemplate="{StaticResource LineTemplate}" Visibility="{x:Bind Model.HasResults, Mode=OneWay}" />
-
-      <StackPanel Style="{StaticResource CardStyle}">
-        <TextBlock x:Name="DriverTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource BodyStrongTextBlockStyle}" />
-        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind Model.Headline, Mode=OneWay}" TextWrapping="Wrap" />
-        <ItemsControl IsTabStop="False" ItemsSource="{x:Bind Model.Details, Mode=OneWay}" ItemTemplate="{StaticResource LineTemplate}" />
-        <Grid ColumnSpacing="8">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <TextBox x:Name="PackageBox" IsReadOnly="True" Text="{x:Bind Model.PackageFolder, Mode=OneWay}" />
-          <Button x:Name="PackageButton" Grid.Column="1" VerticalAlignment="Bottom" Click="OnPackageFolder" IsEnabled="{x:Bind Model.CanInstall, Mode=OneWay}" />
-        </Grid>
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button x:Name="InstallButton" Click="OnInstall" IsEnabled="{x:Bind Model.CanInstall, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" />
-          <Button x:Name="UninstallButton" Click="OnUninstall" IsEnabled="{x:Bind Model.CanUninstall, Mode=OneWay}" />
-          <Button x:Name="RefreshButton" Click="OnRefresh" IsEnabled="{x:Bind Model.IsIdle, Mode=OneWay}" />
-        </StackPanel>
-      </StackPanel>
-
-      <StackPanel Style="{StaticResource CardStyle}">
-        <TextBlock x:Name="SoundTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource BodyStrongTextBlockStyle}" />
-        <ComboBox x:Name="DeviceBox" HorizontalAlignment="Stretch" IsEnabled="{x:Bind Model.IsIdle, Mode=OneWay}" ItemsSource="{x:Bind Model.Devices, Mode=OneWay}" SelectedItem="{x:Bind Model.Selected, Mode=OneWay}" SelectionChanged="OnDeviceChanged" />
-        <ProgressBar x:Name="Level" Maximum="100" />
-        <Grid ColumnSpacing="8">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="*" />
-          </Grid.ColumnDefinitions>
-          <NumberBox x:Name="FrequencyBox" LargeChange="100" Maximum="20000" Minimum="20" SmallChange="10" SpinButtonPlacementMode="Compact" Value="{x:Bind Model.Frequency, Mode=TwoWay}" />
-          <NumberBox x:Name="VolumeBox" Grid.Column="1" Maximum="50" Minimum="0" SpinButtonPlacementMode="Compact" Value="{x:Bind Model.Volume, Mode=TwoWay}" />
-          <NumberBox x:Name="ToneSecondsBox" Grid.Column="2" Maximum="60" Minimum="0.1" SpinButtonPlacementMode="Compact" Value="{x:Bind Model.ToneSeconds, Mode=TwoWay}" />
-        </Grid>
-        <Button x:Name="ToneButton" Click="OnTone" IsEnabled="{x:Bind Model.CanPlay, Mode=OneWay}" />
-        <Grid ColumnSpacing="8">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="2*" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <NumberBox x:Name="ListenSecondsBox" Maximum="3600" Minimum="0.1" SpinButtonPlacementMode="Compact" Value="{x:Bind Model.ListenSeconds, Mode=TwoWay}" />
-          <TextBox x:Name="FolderBox" Grid.Column="1" IsReadOnly="True" Text="{x:Bind Model.RecordingFolder, Mode=OneWay}" />
-          <Button x:Name="FolderButton" Grid.Column="2" VerticalAlignment="Bottom" Click="OnRecordingFolder" IsEnabled="{x:Bind Model.IsIdle, Mode=OneWay}" />
-        </Grid>
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button x:Name="RecordButton" Click="OnRecord" IsEnabled="{x:Bind Model.CanListen, Mode=OneWay}" />
-          <Button x:Name="MeasureButton" Click="OnMeasure" IsEnabled="{x:Bind Model.CanListen, Mode=OneWay}" />
-          <Button x:Name="StopButton" Click="OnStop" IsEnabled="{x:Bind Model.CanStop, Mode=OneWay}" />
-        </StackPanel>
-      </StackPanel>
-    </StackPanel>
-  </ScrollViewer>
+    </ScrollViewer>
+    <ProgressBar x:Name="Busy" VerticalAlignment="Top" IsIndeterminate="{x:Bind Model.IsBusy, Mode=OneWay}" Visibility="{x:Bind Model.IsBusy, Mode=OneWay}" />
+    <!-- Fuera de lo que se desplaza: el resultado se ve desde cualquier parte. -->
+    <InfoBar Grid.Row="1" MaxWidth="672" Margin="24,8,24,16" IsClosable="False" IsOpen="{x:Bind Model.HasMessage, Mode=OneWay}" Message="{x:Bind Model.Message, Mode=OneWay}" Severity="{x:Bind local:MainWindow.SeverityOf(Model.Kind), Mode=OneWay}" Visibility="{x:Bind Model.HasMessage, Mode=OneWay}" xmlns:local="using:CrkwVirtualAudio.App" />
+  </Grid>
 </Window>

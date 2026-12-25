@@ -35,6 +35,7 @@ internal sealed class CommandTree(VirtualAudio virtualAudio, TextWriter output, 
                 await errors.WriteLineAsync(error.Message).ConfigureAwait(false);
             }
 
+            await errors.WriteLineAsync(Localized.Of("Para ver las órdenes y sus opciones: crkwaudio --help", "To see the commands and their options: crkwaudio --help")).ConfigureAwait(false);
             return ExitCode.Usage;
         }
 
@@ -215,6 +216,7 @@ internal sealed class CommandTree(VirtualAudio virtualAudio, TextWriter output, 
             errors.WriteLine(name is null
                 ? Localized.Of("CrkwVirtualAudio no está instalado. Indica otro con --dispositivo.", "CrkwVirtualAudio is not installed. Choose another one with --device.")
                 : Localized.Of($"No hay ningún dispositivo, o hay varios, que se llame «{name}».", $"There is no device, or more than one, called '{name}'."));
+            errors.WriteLine(Localized.Of("Para ver los que hay: crkwaudio dispositivos", "To see them all: crkwaudio devices"));
         }
 
         return endpoint;

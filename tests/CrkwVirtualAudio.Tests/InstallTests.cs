@@ -165,6 +165,13 @@ public sealed class InstallTests
         Assert.Equal(Outcome.Done, Installer().Install(new("paquete", AllowTestDriver: true)).Outcome);
     }
 
+    [Fact]
+    public void Si_falta_el_controlador_solo_se_dice_eso()
+    {
+        _system.Package = _system.Package with { Signature = PackageSignature.None, Problem = "falta" };
+        Assert.Equal("falta", Assert.Single(Installer().Check(new("paquete")), check => !check.Passed).Message);
+    }
+
     [Theory]
     [InlineData(PackageSignature.None, true, true, false)]
     [InlineData(PackageSignature.Test, false, true, false)]

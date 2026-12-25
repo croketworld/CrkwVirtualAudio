@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -147,8 +148,30 @@ public sealed class WindowsTests : IDisposable
     public void Un_micrófono_sin_permiso_se_explica()
     {
         CoreAudioException denied = new(unchecked((int)0x80070005));
-        UnauthorizedAccessException explained = WindowsAudio.Explain(denied);
+        UnauthorizedAccessException explained = Assert.IsType<UnauthorizedAccessException>(WindowsAudio.Explain(denied));
         Assert.Contains(Localized.Of("Micrófono", "Microphone"), explained.Message, StringComparison.Ordinal);
         Assert.Same(denied, explained.InnerException);
+    }
+
+    [Theory]
+    [InlineData(0x88890004, "desconectado")]
+    [InlineData(0x80070490, "desconectado")]
+    [InlineData(0x88890010, "parado")]
+    public void Un_dispositivo_que_desaparece_se_explica(uint code, string expected)
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("es");
+        Assert.Contains(expected, WindowsAudio.Explain(new CoreAudioException(unchecked((int)code)))?.Message, StringComparison.Ordinal);
+        Assert.Null(WindowsAudio.Explain(new CoreAudioException(unchecked((int)0x8000FFFF))));
+    }
+
+    [Theory]
+    [InlineData("es", "No existe la carpeta")]
+    [InlineData("en", "does not exist")]
+    public void Grabar_en_una_carpeta_que_no_existe_se_explica(string language, string expected)
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        Exception error = Assert.Throws<DirectoryNotFoundException>(() => WindowsAudio.Create(Path.Combine(_folder.FullName, "no", "a.wav")));
+        Assert.Contains(expected, error.Message, StringComparison.Ordinal);
+        Assert.Contains(_folder.FullName, error.Message, StringComparison.Ordinal);
     }
 }

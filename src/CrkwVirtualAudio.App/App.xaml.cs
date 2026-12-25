@@ -24,7 +24,7 @@ public sealed partial class VirtualAudioApp : Application
         }
 
         MainWindow? previous = _window;
-        _window = new MainWindow(preferences, Open);
+        _window = new MainWindow(preferences, Open, previous);
         _window.Activate();
         previous?.Close();
     }

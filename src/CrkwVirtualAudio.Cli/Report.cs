@@ -83,6 +83,11 @@ internal sealed class Report(TextWriter output)
             return WriteJson(endpoints);
         }
 
+        if (endpoints.Count == 0)
+        {
+            return WriteLine(Localized.Of("No hay altavoces ni micrófonos activos.", "No active speakers or microphones."));
+        }
+
         foreach (IGrouping<EndpointKind, AudioEndpoint> group in endpoints.GroupBy(endpoint => endpoint.Kind))
         {
             output.WriteLine(group.Key == EndpointKind.Output ? Localized.Of("Altavoces", "Speakers") : Localized.Of("Micrófonos", "Microphones"));
