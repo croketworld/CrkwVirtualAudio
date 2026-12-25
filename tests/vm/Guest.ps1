@@ -91,7 +91,12 @@ switch ($Phase) {
         $recordings | Wait-Process -Timeout 60
         if ($recordings.ExitCode | Where-Object { $_ }) { throw 'Ha fallado una grabación.' }
 
-        if ([BitConverter]::ToString([IO.File]::ReadAllBytes($silence), 60) -match '[1-9A-F]') { throw 'El micrófono no está en silencio cuando no suena nada.' }
+        # El mezclador de Windows añade un ruido de un solo paso (±1 de 32768) al convertir a 16 bits. Más que eso no es silencio.
+        $bytes = [IO.File]::ReadAllBytes($silence)
+        $loudest = 0
+        for ($i = [Text.Encoding]::ASCII.GetString($bytes, 0, 200).IndexOf('data') + 8; $i -lt $bytes.Length; $i += 2) { $loudest = [Math]::Max($loudest, [Math]::Abs([int][BitConverter]::ToInt16($bytes, $i))) }
+        "$(Split-Path $silence -Leaf): valor más alto $loudest de 32768"
+        if ($loudest -gt 1) { throw 'El micrófono no está en silencio cuando no suena nada.' }
         foreach ($file in $speaker, $microphone) {
             $tone = Measure-Tone $file 1000
             "$(Split-Path $file -Leaf): $($tone.seconds) s, pureza $($tone.purity), nivel $($tone.level), cortes $($tone.gaps), saltos $($tone.jumps)"
