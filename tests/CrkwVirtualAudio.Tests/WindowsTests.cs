@@ -39,14 +39,9 @@ public sealed class WindowsTests : IDisposable
         Assert.Matches(new Regex(@"^\s*ErrorControl\s*=\s*1\b", RegexOptions.Multiline), Inf);
     }
 
-    [Theory]
-    [InlineData("D7A5B1C6", "speakertoptable.h")]
-    [InlineData("2C91F4E8", "microphonetoptable.h")]
-    public void Los_nombres_del_INF_son_los_del_controlador(string name, string table)
-    {
-        Assert.Contains(name, Inf, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(name, File.ReadAllText(Path.Combine(Repository, "driver", "src", table)), StringComparison.OrdinalIgnoreCase);
-    }
+    // Un nombre propio saldría igual en todos los idiomas, y Windows no hace caso del de un altavoz.
+    [Fact]
+    public void Los_extremos_no_llevan_nombre_propio() => Assert.DoesNotContain("MediaCategories", Inf, StringComparison.OrdinalIgnoreCase);
 
     [Fact]
     public void Solo_reconoce_su_INF()
@@ -59,7 +54,7 @@ public sealed class WindowsTests : IDisposable
     }
 
     [Fact]
-    public void El_INF_esta_en_UTF16_para_que_Windows_lea_las_tildes() =>
+    public void El_INF_esta_en_UTF16() =>
         Assert.Equal([0xFF, 0xFE], File.ReadAllBytes(Path.Combine(Repository, "driver", "src", "CrkwVirtualAudio.inx"))[..2]);
 
     [Fact]
@@ -69,11 +64,12 @@ public sealed class WindowsTests : IDisposable
         Assert.Matches(new Regex($@"^ServiceDesc\s*=\s*""{Regex.Escape(Product.DeviceName)}""\s*$", RegexOptions.Multiline), Inf.ReplaceLineEndings("\n"));
     }
 
-    // Los que da Windows: el altavoz siempre lleva el nombre genérico, en el idioma de Windows. Con el nombre anterior, como en Windows 11 y en GitHub.
+    // Los que da Windows: el nombre genérico en su idioma y, entre paréntesis, el dispositivo. Los de CroketWorld Virtual Audio son de las primeras versiones.
     [Theory]
     [InlineData("Altavoces (CrkwVirtualAudio)", true)]
     [InlineData("Speakers (2- CrkwVirtualAudio)", true)]
-    [InlineData("CrkwVirtualAudio Micrófono (CrkwVirtualAudio)", true)]
+    [InlineData("Micrófono (CrkwVirtualAudio)", true)]
+    [InlineData("Microphone (CrkwVirtualAudio)", true)]
     [InlineData("Altavoces (CroketWorld Virtual Audio)", true)]
     [InlineData("Speakers (CroketWorld Virtual Audio)", true)]
     [InlineData("CrkwVirtualAudio Micrófono (CroketWorld Virtual Audio)", true)]

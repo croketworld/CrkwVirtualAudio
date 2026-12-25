@@ -15,10 +15,6 @@ Abstract:
 #ifndef _CRKWVIRTUALAUDIO_MICROPHONETOPTABLE_H_
 #define _CRKWVIRTUALAUDIO_MICROPHONETOPTABLE_H_
 
-// {2C91F4E8-B06D-4A57-8F13-D4E9067B5A2C}
-static const GUID CRKW_MICROPHONE_NAME =
-{ 0x2c91f4e8, 0xb06d, 0x4a57, { 0x8f, 0x13, 0xd4, 0xe9, 0x06, 0x7b, 0x5a, 0x2c } };
-
 //=============================================================================
 static
 KSDATARANGE MicrophoneTopoPinDataRangesBridge[] =
@@ -61,7 +57,7 @@ PCPIN_DESCRIPTOR MicrophoneTopoMiniportPins[] =
       KSPIN_DATAFLOW_IN,                                // DataFlow
       KSPIN_COMMUNICATION_NONE,                         // Communication
       &KSNODETYPE_MICROPHONE,                           // Category
-      &CRKW_MICROPHONE_NAME,                            // Name: MediaCategories in the INF
+      NULL,                                             // Name: Windows gives its own
       0                                                 // Reserved
     }
   },

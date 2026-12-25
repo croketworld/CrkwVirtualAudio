@@ -15,10 +15,6 @@ Abstract:
 #ifndef _CRKWVIRTUALAUDIO_SPEAKERTOPTABLE_H_
 #define _CRKWVIRTUALAUDIO_SPEAKERTOPTABLE_H_
 
-// {D7A5B1C6-3E2F-4B8A-9C41-6F0E52A8B7D3}
-static const GUID CRKW_SPEAKER_NAME =
-{ 0xd7a5b1c6, 0x3e2f, 0x4b8a, { 0x9c, 0x41, 0x6f, 0x0e, 0x52, 0xa8, 0xb7, 0xd3 } };
-
 //=============================================================================
 static
 KSDATARANGE SpeakerTopoPinDataRangesBridge[] =
@@ -81,7 +77,7 @@ PCPIN_DESCRIPTOR SpeakerTopoMiniportPins[] =
       KSPIN_DATAFLOW_OUT,                               // DataFlow
       KSPIN_COMMUNICATION_NONE,                         // Communication
       &KSNODETYPE_SPEAKER,                              // Category
-      &CRKW_SPEAKER_NAME,                               // Name: MediaCategories in the INF
+      NULL,                                             // Name: Windows gives its own
       0                                                 // Reserved
     }
   }

@@ -48,12 +48,6 @@ HKR,Drivers\mixer\wdmaud.drv,Driver,,wdmaud.drv
 HKR,Drivers\wave\wdmaud.drv,Description,,%DeviceDesc%
 HKR,Drivers\mixer\wdmaud.drv,Description,,%DeviceDesc%
 
-; Names shown by Windows for each endpoint. The GUIDs are the pin names of
-; speakertoptable.h and microphonetoptable.h. Windows ignores the one of speakers and
-; shows its own, "Speakers (DeviceDesc)": that is why DeviceDesc carries the name.
-HKR,MediaCategories\%GUID_SpeakerName%,Name,,%SpeakerEndpointName%
-HKR,MediaCategories\%GUID_MicrophoneName%,Name,,%MicrophoneEndpointName%
-
 [CrkwVirtualAudio_Device.NT.HW]
 AddReg = CrkwVirtualAudio.HW.AddReg
 
@@ -137,9 +131,6 @@ KSNAME_TopologySpeaker    = "TopologySpeaker"
 KSNAME_WaveMicrophone     = "WaveMicrophone"
 KSNAME_TopologyMicrophone = "TopologyMicrophone"
 
-GUID_SpeakerName    = "{D7A5B1C6-3E2F-4B8A-9C41-6F0E52A8B7D3}"
-GUID_MicrophoneName = "{2C91F4E8-B06D-4A57-8F13-D4E9067B5A2C}"
-
 Proxy.CLSID         = "{17CCA71B-ECD7-11D0-B908-00A0C9223196}"
 KSCATEGORY_AUDIO    = "{6994AD04-93EF-11D0-A3CC-00A0C9223196}"
 KSCATEGORY_RENDER   = "{65E8773E-8F56-11D0-A3B9-00A0C9223196}"
@@ -151,10 +142,9 @@ KSNODETYPE_ANY      = "{00000000-0000-0000-0000-000000000000}"
 PKEY_AudioEndpoint_Association               = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E},2"
 PKEY_AudioEndpoint_Supports_EventDriven_Mode = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E},7"
 
-; Localizable
+; Localizable. Windows names each endpoint in its own language, followed by DeviceDesc:
+; "Speakers (CrkwVirtualAudio)", "Microphone (CrkwVirtualAudio)".
 ProviderName           = "CroketWorld"
 DiskName               = "CrkwVirtualAudio"
 DeviceDesc             = "CrkwVirtualAudio"
 ServiceDesc            = "CrkwVirtualAudio"
-SpeakerEndpointName    = "CrkwVirtualAudio"
-MicrophoneEndpointName = "CrkwVirtualAudio Micrófono"

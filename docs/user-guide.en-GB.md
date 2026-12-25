@@ -53,7 +53,7 @@ If it cannot be installed, it says why and changes nothing:
 With the driver installed, to take the sound of one program to another:
 
 1. In the program that plays, choose **Speakers (CrkwVirtualAudio)**. If it does not let you choose, do it in Settings > System > Sound > Volume mixer.
-2. In the program that listens or records, choose **CrkwVirtualAudio Micrófono (CrkwVirtualAudio)**. The microphone keeps its Spanish name in every language.
+2. In the program that listens or records, choose **Microphone (CrkwVirtualAudio)**.
 
 What goes through the cable cannot be heard. If you are left without sound after installing, choose your speaker again in Settings > System > Sound.
 
