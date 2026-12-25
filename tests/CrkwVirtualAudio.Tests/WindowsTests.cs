@@ -109,4 +109,16 @@ public sealed class WindowsTests : IDisposable
         Assert.Equal(0, BitConverter.ToInt32(tone, tone.Length - 4));
         Assert.InRange(WindowsAudio.PeakOf(tone), 0.49f, 0.5f);
     }
+
+    [Fact]
+    public void Un_micrófono_sin_permiso_se_explica_y_lo_demás_no_se_toca()
+    {
+        IOException denied = new("Core Audio error 0x80070005", unchecked((int)0x80070005));
+        Exception explained = WindowsAudio.Explain(denied);
+        Assert.Contains("Micrófono", explained.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Same(denied, explained.InnerException);
+
+        IOException other = new("otro", unchecked((int)0x88890004));
+        Assert.Same(other, WindowsAudio.Explain(other));
+    }
 }

@@ -39,10 +39,25 @@ Set-Service Audiosrv -StartupType Automatic
 Start-Service AudioEndpointBuilder, Audiosrv
 Get-Service AudioEndpointBuilder, Audiosrv | Format-Table Name, Status
 
+# Windows Server no deja usar el micrófono hasta que alguien lo permite en Configuración. Se mira antes que se explique bien.
+function Test-MicrophoneConsent {
+    $consent = 'SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
+    foreach ($key in "HKLM:\$consent", "HKCU:\$consent", "HKCU:\$consent\NonPackaged") { "${key}: $((Get-ItemProperty $key -ErrorAction SilentlyContinue).Value)" }
+    $text = & (Join-Path $work 'crkwaudio.exe') grabar (Join-Path $work 'denegado.wav') --microfono --segundos 1 --idioma es 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    "Micrófono antes de permitirlo: código $code. $text"
+    if ($code -and $text -notmatch 'Privacidad y seguridad') { throw 'La consola no explica por qué no puede usar el micrófono.' }
+    foreach ($key in "HKLM:\$consent", "HKCU:\$consent", "HKCU:\$consent\NonPackaged") {
+        if (-not (Test-Path $key)) { $null = New-Item $key -Force }
+        Set-ItemProperty $key -Name Value -Value Allow
+    }
+}
+
 try {
     Invoke-Phase Sign
     foreach ($round in 1, 2) {
         Invoke-Phase Install
+        if ($round -eq 1) { Test-MicrophoneConsent }
         Invoke-Phase Sound
         Invoke-Phase Uninstall
     }

@@ -7,6 +7,8 @@ namespace CrkwVirtualAudio.Audio;
 /// <summary>El sonido de verdad, con WASAPI.</summary>
 public sealed class WindowsAudio : IAudioSystem
 {
+    private const int AccessDenied = unchecked((int)0x80070005);
+
     /// <summary>Si por el nombre es un extremo de CrkwVirtualAudio.</summary>
     public static bool IsOurs(string name) => name.Contains(Product.DeviceName, StringComparison.OrdinalIgnoreCase);
 
@@ -80,7 +82,7 @@ public sealed class WindowsAudio : IAudioSystem
         using MMDeviceEnumerator enumerator = new();
         using MMDevice device = enumerator.GetDevice(endpointId);
         WasapiRecorderBuilder builder = new WasapiRecorderBuilder().WithDevice(device).WithFormat(new WaveFormat(48_000, 16, 2));
-        using WasapiRecorder capture = await (device.DataFlow == DataFlow.Render ? builder.WithLoopbackCapture() : builder).BuildAsync().ConfigureAwait(false);
+        using WasapiRecorder capture = await OpenAsync(device.DataFlow == DataFlow.Render ? builder.WithLoopbackCapture() : builder).ConfigureAwait(false);
         using FileStream file = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
         using WaveFileWriter writer = new(file, capture.WaveFormat);
         TaskCompletionSource stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -117,6 +119,25 @@ public sealed class WindowsAudio : IAudioSystem
         }
 
         return peak;
+    }
+
+    /// <summary>Cambia un acceso denegado por una explicación de cómo permitirlo.</summary>
+    internal static Exception Explain(Exception error) => error.HResult != AccessDenied ? error : new UnauthorizedAccessException(
+        Localized.Of(
+            "Windows no deja usar el micrófono. Permítelo en Configuración > Privacidad y seguridad > Micrófono, también para las aplicaciones de escritorio.",
+            "Windows does not allow the microphone to be used. Allow it in Settings > Privacy & security > Microphone, for desktop apps too."),
+        error);
+
+    private static async Task<WasapiRecorder> OpenAsync(WasapiRecorderBuilder builder)
+    {
+        try
+        {
+            return await builder.BuildAsync().ConfigureAwait(false);
+        }
+        catch (Exception error) when (error.HResult == AccessDenied)
+        {
+            throw Explain(error);
+        }
     }
 
     private static void PadWithSilence(WaveFileWriter writer, TimeSpan duration, CancellationToken cancellationToken)
