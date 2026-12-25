@@ -25,7 +25,7 @@ function Invoke-Phase([string]$Phase) {
     $LASTEXITCODE -eq 0
 }
 
-function Stop-Test([int]$Code) {
+function Complete-Test([int]$Code) {
     if ($Code) {
         $null = Invoke-Phase 'Collect'
         foreach ($name in 'eventos.txt', 'volcados.txt') {
@@ -54,7 +54,7 @@ try {
     $groups = Get-Content (Join-Path $work 'fases.json') -Raw | ConvertFrom-Json
     $step, $status = (Get-Content $stepFile) -split ' '
     $step = [int]$step
-    if ($status -eq 'en-curso') { Send "ERROR: Windows se ha reiniciado solo durante el grupo $step."; Stop-Test 1 }
+    if ($status -eq 'en-curso') { Send "ERROR: Windows se ha reiniciado solo durante el grupo $step."; Complete-Test 1 }
     Set-Content $stepFile "$step en-curso"
 
     $limit = (Get-Date).AddMinutes(3)
@@ -67,9 +67,9 @@ try {
         # QEMU puede no ofrecer la virtualización que necesita. Se dice, y nunca se da por probada.
         if ($phase -eq 'IntegrityCheck') { Send 'SIN PROBAR: integridad de memoria'; continue }
         Send "ERROR: falla la fase $phase."
-        Stop-Test 1
+        Complete-Test 1
     }
-    if ($step + 1 -ge $groups.Count) { Stop-Test 0 }
+    if ($step + 1 -ge $groups.Count) { Complete-Test 0 }
     Set-Content $stepFile "$($step + 1) listo"
     # Se apaga y el guion del equipo vuelve a encender: QEMU con WHPX se cierra si Windows reinicia.
     Send 'SIGUE'
@@ -78,5 +78,5 @@ try {
 }
 catch {
     Send "ERROR: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)"
-    Stop-Test 1
+    Complete-Test 1
 }

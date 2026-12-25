@@ -143,11 +143,12 @@ switch ($Phase) {
             for ($i = [Text.Encoding]::ASCII.GetString($bytes, 0, 200).IndexOf('data') + 8; $i -lt $bytes.Length; $i += 2) { $loudest = [Math]::Max($loudest, [Math]::Abs([int][BitConverter]::ToInt16($bytes, $i))) }
             "$(Split-Path $silence -Leaf): valor más alto $loudest de 32768"
             if ($loudest -gt 1) { throw 'El micrófono no está en silencio cuando no suena nada.' }
-            $bad = @(foreach ($file in $speaker, $microphone) {
-                    $tone = Measure-Tone $file 1000
-                    Write-Host "$(Split-Path $file -Leaf): $($tone.seconds) s, pureza $($tone.purity), nivel $($tone.level), cortes $($tone.gaps), saltos $($tone.jumps)"
-                    if ($tone.seconds -lt 3.95 -or $tone.purity -lt 0.99 -or [Math]::Abs($tone.level - 0.25) -gt 0.0125 -or $tone.gaps -or $tone.jumps) { Split-Path $file -Leaf }
-                })
+            $bad = @()
+            foreach ($file in $speaker, $microphone) {
+                $tone = Measure-Tone $file 1000
+                "$(Split-Path $file -Leaf): $($tone.seconds) s, pureza $($tone.purity), nivel $($tone.level), cortes $($tone.gaps), saltos $($tone.jumps)"
+                if ($tone.seconds -lt 3.95 -or $tone.purity -lt 0.99 -or [Math]::Abs($tone.level - 0.25) -gt 0.0125 -or $tone.gaps -or $tone.jumps) { $bad += Split-Path $file -Leaf }
+            }
             "Parada más larga de un núcleo: $stall ms"
             if (-not $bad) { break }
             if ($stall -lt 40) { throw "El tono no llega bien a $($bad -join ', ')." }
