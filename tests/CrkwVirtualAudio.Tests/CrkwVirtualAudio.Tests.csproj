@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CrkwVirtualAudio.Cli\CrkwVirtualAudio.Cli.csproj" />
+  </ItemGroup>
+
+  <!-- La lógica de la ventana no usa WinUI: se prueba sin abrirla. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\CrkwVirtualAudio.App\MainViewModel.cs;..\..\src\CrkwVirtualAudio.App\IElevatedConsole.cs" LinkBase="App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="Repository" Value="$(MSBuildThisFileDirectory)..\.." />
+  </ItemGroup>
+
+</Project>

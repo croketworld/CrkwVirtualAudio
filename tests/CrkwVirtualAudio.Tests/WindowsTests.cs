@@ -1,0 +1,112 @@
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using CrkwVirtualAudio.Audio;
+using CrkwVirtualAudio.Installation;
+using CrkwVirtualAudio.Windows;
+
+namespace CrkwVirtualAudio.Tests;
+
+/// <summary>Lo que lee de Windows y del paquete. Nada de aquí cambia el equipo.</summary>
+public sealed class WindowsTests : IDisposable
+{
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("crkwva-");
+
+    private static string Repository => typeof(WindowsTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(item => item.Key == "Repository").Value!;
+
+    private static string Inf => File.ReadAllText(Path.Combine(Repository, "driver", "src", "CrkwVirtualAudio.inx"));
+
+    public void Dispose() => _folder.Delete(recursive: true);
+
+    [Fact]
+    public void Lee_el_estado_de_este_Windows()
+    {
+        SystemState state = new WindowsDriverSystem().ReadState();
+        Assert.Equal(Environment.OSVersion.Version.Build, state.Build);
+        Assert.Equal(Environment.IsPrivilegedProcess, state.IsAdministrator);
+    }
+
+    [Fact]
+    public void Busca_lo_instalado_sin_fallar() => Assert.NotNull(new WindowsDriverSystem().ReadInstalled().Describe());
+
+    [Fact]
+    public void El_controlador_nunca_arranca_con_Windows()
+    {
+        Assert.Matches(new Regex(@"^\s*StartType\s*=\s*3\b", RegexOptions.Multiline), Inf);
+        Assert.Matches(new Regex(@"^\s*ErrorControl\s*=\s*1\b", RegexOptions.Multiline), Inf);
+    }
+
+    [Theory]
+    [InlineData("D7A5B1C6", "speakertoptable.h")]
+    [InlineData("2C91F4E8", "microphonetoptable.h")]
+    public void Los_nombres_del_INF_son_los_del_controlador(string name, string table)
+    {
+        Assert.Contains(name, Inf, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(name, File.ReadAllText(Path.Combine(Repository, "driver", "src", table)), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Solo_reconoce_su_INF()
+    {
+        Assert.True(StorePackages.IsOursText(Inf));
+        Assert.False(StorePackages.IsOursText(Inf.Replace(@"ROOT\CrkwVirtualAudio", @"ROOT\CrkwVirtualAudio2", StringComparison.Ordinal)));
+        Assert.False(StorePackages.IsOursText(Inf.Replace("CrkwVirtualAudio.cat", "otro.cat", StringComparison.Ordinal)));
+        Assert.False(StorePackages.IsOursText("; CatalogFile = CrkwVirtualAudio.cat\n; x = y, ROOT\\CrkwVirtualAudio"));
+    }
+
+    [Theory]
+    [InlineData("ROOT\\CrkwVirtualAudio\0\0", true)]
+    [InlineData("otro\0root\\crkwvirtualaudio\0\0", true)]
+    [InlineData("ROOT\\CrkwVirtualAudio2\0\0", false)]
+    [InlineData("", false)]
+    public void Solo_reconoce_su_dispositivo(string ids, bool ours) => Assert.Equal(ours, DeviceNodes.HasOurHardwareId(Encoding.Unicode.GetBytes(ids)));
+
+    [Theory]
+    [InlineData("Microsoft Corporation Virtual Machine", true)]
+    [InlineData("VMware, Inc. VMware20,1", true)]
+    [InlineData("innotek GmbH VirtualBox", true)]
+    [InlineData("Microsoft Corporation Surface Laptop", false)]
+    [InlineData("ASUS System Product Name", false)]
+    public void Reconoce_las_maquinas_virtuales(string model, bool expected) => Assert.Equal(expected, WindowsState.IsHypervisor(model));
+
+    [Fact]
+    public void Un_paquete_incompleto_o_sin_firma_no_vale()
+    {
+        Assert.NotNull(PackageReader.Read(_folder.FullName).Problem);
+
+        File.WriteAllText(Path.Combine(_folder.FullName, Product.InfName), Inf);
+        File.WriteAllText(Path.Combine(_folder.FullName, Product.CatalogName), "esto no es un catálogo");
+        File.WriteAllText(Path.Combine(_folder.FullName, Product.BinaryName), "");
+        DriverPackage package = PackageReader.Read(_folder.FullName);
+        Assert.Null(package.Problem);
+        Assert.Equal(new Version(0, 0, 1, 0), package.Version);
+        Assert.Equal(PackageSignature.None, package.Signature);
+    }
+
+    [Fact]
+    public void El_registro_se_guarda_entero()
+    {
+        string path = Path.Combine(_folder.FullName, "journal.json");
+        FileJournal journal = new(path);
+        JournalEntry entry = new("install", DateTimeOffset.Now, false, [new("device", "Crear", StepStatus.Started)], [new(EndpointKind.Output, "Console", "id", "Altavoces")]);
+        journal.Write(entry);
+        journal.Write(entry with { Finished = true });
+
+        JournalEntry read = JsonSerializer.Deserialize<JournalEntry>(File.ReadAllText(path), JsonSerializerOptions.Web)!;
+        Assert.True(read.Finished);
+        Assert.Equal(StepStatus.Started, read.Steps.Single().Status);
+        Assert.Equal("Altavoces", read.DefaultsBefore.Single().Name);
+        Assert.Single(_folder.GetFiles());
+    }
+
+    [Fact]
+    public void El_tono_empieza_y_acaba_en_silencio_y_no_pasa_del_volumen()
+    {
+        byte[] tone = new ToneOptions(1000, 1, 0.5).Render();
+        Assert.Equal(192_000, tone.Length);
+        Assert.Equal(0, BitConverter.ToInt32(tone, 0));
+        Assert.Equal(0, BitConverter.ToInt32(tone, tone.Length - 4));
+        Assert.InRange(WindowsAudio.PeakOf(tone), 0.49f, 0.5f);
+    }
+}

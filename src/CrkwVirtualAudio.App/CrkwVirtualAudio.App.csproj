@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows10.0.22000.0</TargetFramework>
+    <AssemblyName>CrkwVirtualAudio</AssemblyName>
+    <RootNamespace>CrkwVirtualAudio.App</RootNamespace>
+    <Description>Aplicación de CrkwVirtualAudio.</Description>
+    <UseWinUI>true</UseWinUI>
+    <!-- Sin MSIX: se copia y se ejecuta, sin instalar certificados. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <!-- Sin esto, al publicar falta el índice de recursos y la aplicación no arranca. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- La consola va al lado: es la que instala y quita el controlador, con permisos de administrador. -->
+  <ItemGroup>
+    <ProjectReference Include="..\CrkwVirtualAudio.Core\CrkwVirtualAudio.Core.csproj" />
+    <ProjectReference Include="..\CrkwVirtualAudio.Cli\CrkwVirtualAudio.Cli.csproj" />
+  </ItemGroup>
+
+</Project>
