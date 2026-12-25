@@ -36,7 +36,7 @@ function Get-WindowsImageInfo([Parameter(Mandatory)][string]$Iso) {
 }
 
 # Crea una ISO con el archivo de respuestas, usando lo que ya trae Windows (IMAPI). No necesita administrador.
-function New-AnswerDisc([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Image, [Parameter(Mandatory)][pscredential]$Credential) {
+function Export-AnswerDisc([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Image, [Parameter(Mandatory)][pscredential]$Credential) {
     if (-not ('CrkwVmTest.ComStream' -as [type])) {
         Add-Type -TypeDefinition @'
 using System;
@@ -86,7 +86,7 @@ namespace CrkwVmTest
     finally { Remove-Item $source -Recurse -Force }
 }
 
-function New-TestCredential {
+function Get-RandomCredential {
     $password = 'aA1' + [Security.Cryptography.RandomNumberGenerator]::GetString('ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', 24)
     [pscredential]::new('pruebas', [Net.NetworkCredential]::new('', $password).SecurePassword)
 }
@@ -108,4 +108,4 @@ function Get-HostProblem([Parameter(Mandatory)][string]$Folder, [switch]$Reuse) 
     }
 }
 
-Export-ModuleMember -Function Get-WindowsImageInfo, New-AnswerDisc, New-TestCredential, Get-HostProblem
+Export-ModuleMember -Function Get-WindowsImageInfo, Export-AnswerDisc, Get-RandomCredential, Get-HostProblem

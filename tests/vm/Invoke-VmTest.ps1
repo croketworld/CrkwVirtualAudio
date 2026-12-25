@@ -42,6 +42,7 @@ $results = Join-Path $root "artifacts\vm-results\$(Get-Date -Format yyyyMMdd-HHm
 $stateFile = Join-Path $Folder 'estado.json'
 $credentialFile = Join-Path $Folder 'credencial.xml'
 $checkpoint = 'windows-recien-instalado'
+$turnOff = -not $Keep
 
 $state = if (Test-Path $stateFile) { Get-Content $stateFile -Raw | ConvertFrom-Json }
 $reuse = [bool]$state.ready
@@ -87,7 +88,7 @@ function Wait-Guest([int]$Minutes = 10, [datetime]$After = [datetime]::MinValue)
     throw "La máquina virtual no responde tras $Minutes minutos. Puede ser un fallo del controlador o del instalador de Windows."
 }
 
-function Restart-Guest {
+function Invoke-GuestRestart {
     $before = Invoke-Command -VMName $Name -Credential $credential { (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime() }
     Invoke-Command -VMName $Name -Credential $credential { Restart-Computer -Force }
     # Windows puede ajustar el reloj y variar un poco la hora del mismo arranque.
@@ -110,13 +111,13 @@ function Install-Guest {
     Start-Service vmms
     if (Get-VM -Name $Name -ErrorAction SilentlyContinue) { throw "Ya existe otra máquina virtual «$Name». Usa -Name con otro nombre." }
 
-    $script:credential = New-TestCredential
+    $script:credential = Get-RandomCredential
     $credential | Export-Clixml $credentialFile
     'Copiando la ISO a la carpeta de la máquina, para no cambiar los permisos de la original.'
     $windows = Join-Path $Folder 'windows.iso'
     $answers = Join-Path $Folder 'respuestas.iso'
     Copy-Item -LiteralPath $Iso $windows
-    New-AnswerDisc -Path $answers -Image $image -Credential $credential
+    Export-AnswerDisc -Path $answers -Image $image -Credential $credential
 
     # Con arranque seguro y TPM, porque los pide el instalador de Windows 11.
     $disk = Join-Path $Folder 'disco.vhdx'
@@ -173,17 +174,17 @@ function Test-Guest {
 
     # Primero sin integridad de memoria, para separar sus fallos de los demás.
     'Sign', 'TestMode', 'Microphone', 'IntegrityOff' | ForEach-Object { Invoke-Phase $_ }
-    Restart-Guest
+    Invoke-GuestRestart
     'Install', 'Sound' | ForEach-Object { Invoke-Phase $_ }
-    Restart-Guest
+    Invoke-GuestRestart
     'Sound', 'VerifierOn' | ForEach-Object { Invoke-Phase $_ }
-    Restart-Guest
+    Invoke-GuestRestart
     'Sound', 'VerifierCheck', 'Uninstall', 'Install', 'Uninstall', 'VerifierOff', 'IntegrityOn' | ForEach-Object { Invoke-Phase $_ }
-    Restart-Guest
+    Invoke-GuestRestart
     'IntegrityCheck', 'Install', 'Sound' | ForEach-Object { Invoke-Phase $_ }
-    Restart-Guest
+    Invoke-GuestRestart
     'IntegrityCheck', 'Sound', 'Uninstall' | ForEach-Object { Invoke-Phase $_ }
-    Restart-Guest
+    Invoke-GuestRestart
     'Clean', 'Collect' | ForEach-Object { Invoke-Phase $_ }
 }
 
@@ -220,7 +221,7 @@ $null = New-Item -ItemType Directory -Force $results
         }
         finally {
             try { Copy-Result } catch { "No se han podido copiar los registros de la máquina: $($_.Exception.Message)" }
-            if (-not $Keep) {
+            if ($turnOff) {
                 Stop-VM -Name $Name -TurnOff -Force
                 Restore-VMCheckpoint -VMName $Name -Name $checkpoint -Confirm:$false
             }
@@ -229,7 +230,7 @@ $null = New-Item -ItemType Directory -Force $results
     }
     catch { "ERROR: $($_.Exception.Message)"; throw }
     finally {
-        if ($state.vmId -and -not $Keep) { Get-VM -Id $state.vmId -ErrorAction SilentlyContinue | Where-Object State -NE 'Off' | Stop-VM -TurnOff -Force }
+        if ($state.vmId -and $turnOff) { Get-VM -Id $state.vmId -ErrorAction SilentlyContinue | Where-Object State -NE 'Off' | Stop-VM -TurnOff -Force }
         if ($state) { "Para quitar la máquina virtual: $(Join-Path $PSScriptRoot 'Remove-TestVm.ps1') -Folder '$Folder'" }
     }
 } *>&1 | Tee-Object (Join-Path $results 'registro.txt')

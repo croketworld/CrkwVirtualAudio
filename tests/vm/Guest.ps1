@@ -43,7 +43,7 @@ function Measure-Tone([string]$Path, [double]$Frequency) {
     @{ seconds = ($last - $first) / 48000; purity = 2 * ($sin * $sin + $cos * $cos) / ($energy * ($to - $from)); level = 2 * [Math]::Sqrt($sin * $sin + $cos * $cos) / ($to - $from); gaps = $gaps; jumps = $jumps }
 }
 
-function Set-Verifier([string[]]$Arguments) {
+function Invoke-Verifier([string[]]$Arguments) {
     & verifier.exe @Arguments
     # 2 significa que hace falta reiniciar.
     if ($LASTEXITCODE -notin 0, 2) { throw "verifier devuelve $LASTEXITCODE." }
@@ -112,13 +112,13 @@ switch ($Phase) {
         }
     }
     # Las comprobaciones normales (0x209BB) y la de compatibilidad con la integridad de memoria (0x2000000).
-    'VerifierOn' { Set-Verifier '/flags', '0x020209BB', '/driver', 'CrkwVirtualAudio.sys' }
+    'VerifierOn' { Invoke-Verifier '/flags', '0x020209BB', '/driver', 'CrkwVirtualAudio.sys' }
     'VerifierCheck' {
         $active = & verifier.exe /query | Out-String
         $active
         if ($active -notmatch 'crkwvirtualaudio\.sys') { throw 'Driver Verifier no está vigilando el controlador.' }
     }
-    'VerifierOff' { Set-Verifier '/reset' }
+    'VerifierOff' { Invoke-Verifier '/reset' }
     { $_ -in 'IntegrityOn', 'IntegrityOff' } {
         # No se exige arranque seguro, porque el modo de prueba obliga a quitarlo.
         $guard = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'

@@ -19,7 +19,7 @@ function Assert([bool]$Condition, [string]$What) {
 }
 
 # Una ISO con una cabecera WIM válida y sin datos.
-function New-FakeIso([string]$Path, [string]$Edition, [string]$Architecture = '9') {
+function Export-FakeIso([string]$Path, [string]$Edition, [string]$Architecture = '9') {
     $source = "$Path.dir"
     $null = New-Item -ItemType Directory -Force (Join-Path $source 'sources')
     $xml = "<WIM><IMAGE INDEX=`"1`"><WINDOWS><ARCH>9</ARCH></WINDOWS><NAME>Windows 11 Home</NAME></IMAGE><IMAGE INDEX=`"6`"><WINDOWS><ARCH>$Architecture</ARCH><LANGUAGES><LANGUAGE>es-ES</LANGUAGE><DEFAULT>es-ES</DEFAULT></LANGUAGES><VERSION><BUILD>26200</BUILD></VERSION></WINDOWS><NAME>$Edition</NAME></IMAGE></WIM>"
@@ -55,12 +55,12 @@ try {
     else { 'SIN COMPROBAR: falta PSScriptAnalyzer en este equipo.' }
 
     $image = [pscustomobject]@{ index = 6; language = 'es-ES'; build = 26200 }
-    $credential = New-TestCredential
+    $credential = Get-RandomCredential
     $password = $credential.GetNetworkCredential().Password
-    Assert ($password.Length -eq 27 -and $password -cne (New-TestCredential).GetNetworkCredential().Password) 'cada contraseña es larga y distinta'
+    Assert ($password.Length -eq 27 -and $password -cne (Get-RandomCredential).GetNetworkCredential().Password) 'cada contraseña es larga y distinta'
 
     $answers = Join-Path $work 'respuestas.iso'
-    New-AnswerDisc -Path $answers -Image $image -Credential $credential
+    Export-AnswerDisc -Path $answers -Image $image -Credential $credential
     Assert (-not (Test-Path "$answers.tmp")) 'no queda el archivo de respuestas fuera del disco'
     $null = Mount-DiskImage -ImagePath $answers -Access ReadOnly -NoDriveLetter
     try {
@@ -73,9 +73,9 @@ try {
     $account = ($parsed.unattend.settings.component | Where-Object { $_.UserAccounts }).UserAccounts.LocalAccounts.LocalAccount
     Assert ($account.Name -eq 'pruebas' -and $account.Password.Value -ceq $password) 'el usuario y la contraseña son los generados'
 
-    $good = Join-Path $work 'pro.iso'; New-FakeIso $good 'Windows 11 Pro'
-    $home11 = Join-Path $work 'home.iso'; New-FakeIso $home11 'Windows 11 Education'
-    $arm = Join-Path $work 'arm.iso'; New-FakeIso $arm 'Windows 11 Pro' '12'
+    $good = Join-Path $work 'pro.iso'; Export-FakeIso $good 'Windows 11 Pro'
+    $home11 = Join-Path $work 'home.iso'; Export-FakeIso $home11 'Windows 11 Education'
+    $arm = Join-Path $work 'arm.iso'; Export-FakeIso $arm 'Windows 11 Pro' '12'
     $read = Get-WindowsImageInfo $good
     Assert ($read.index -eq 6 -and $read.language -eq 'es-ES' -and $read.build -eq 26200) 'reconoce Windows 11 Pro en la ISO'
     foreach ($case in @($home11, 'no trae Windows 11 Pro'), @($arm, 'no es de Windows x64'), @($answers, 'no es un disco de instalación')) {
