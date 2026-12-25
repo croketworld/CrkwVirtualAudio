@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 <#
 .SYNOPSIS
 Prueba los guiones de la máquina virtual sin administrador y sin tocar Hyper-V.

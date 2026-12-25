@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 <#
 .SYNOPSIS
 Quita solo lo que creó Invoke-VmTest.ps1 y deja el servicio de Hyper-V como estaba.

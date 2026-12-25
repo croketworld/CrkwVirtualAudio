@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 <#
 .SYNOPSIS
 Instala el controlador, prueba el sonido y lo quita en una máquina desechable de GitHub Actions.

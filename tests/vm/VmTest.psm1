@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 $ErrorActionPreference = 'Stop'
 
 # Lee la ISO sin asignarle letra, para que Windows no abra ninguna ventana. Devuelve la imagen de Windows 11 Pro.

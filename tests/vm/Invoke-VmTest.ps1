@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 <#
 .SYNOPSIS
 Prueba el controlador en Windows 11 de principio a fin, en una máquina virtual que crea él mismo.
