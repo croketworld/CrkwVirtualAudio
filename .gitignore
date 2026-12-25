@@ -1,0 +1,36 @@
+# Compilación
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+artifacts/
+packages/
+publish/
+TestResults/
+*.user
+*.binlog
+*.log
+.vs/
+.vscode/
+
+# Firma y secretos
+*.pfx
+*.pvk
+*.key
+*.pem
+*.snk
+.env*
+data.txt
+_notas/
+
+# Archivos locales de herramientas
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+GEMINI.md
+memory-bank/
+.antigravityignore
+.geminiignore
+CODEX.md
+.codexignore
