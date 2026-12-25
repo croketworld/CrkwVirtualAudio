@@ -309,9 +309,9 @@ public sealed class InstallTests
     [InlineData("altavoces (REALTEK)", null, "real")]
     [InlineData("realtek", null, "real")]
     [InlineData("realtek", EndpointKind.Input, null)]
-    [InlineData("CrkwVirtualAudio", EndpointKind.Output, "ours-out")]
-    [InlineData("CrkwVirtualAudio", EndpointKind.Input, "ours-in")]
-    [InlineData("CrkwVirtualAudio", null, null)]
+    [InlineData("CroketWorld", EndpointKind.Output, "ours-out")]
+    [InlineData("CroketWorld", EndpointKind.Input, "ours-in")]
+    [InlineData("CroketWorld", null, null)]
     [InlineData("no existe", null, null)]
     public void Busca_un_dispositivo_por_su_nombre_o_identificador(string? name, EndpointKind? kind, string? expected) =>
         Assert.Equal(expected, new VirtualAudio(_system, _audio, () => _journal, TimeSpan.Zero, () => null).FindEndpoint(name, kind)?.Id);

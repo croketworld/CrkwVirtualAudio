@@ -7,10 +7,10 @@ public static class Product
     public const string HardwareId = @"ROOT\CrkwVirtualAudio";
 
     /// <summary>Nombre del dispositivo. Windows lo pone entre paréntesis detrás del de cada extremo.</summary>
-    public const string DeviceName = "CrkwVirtualAudio";
+    public const string DeviceName = "CroketWorld Virtual Audio";
 
-    /// <summary>Nombre del dispositivo en las primeras versiones. Puede seguir instalado.</summary>
-    public const string FormerDeviceName = "CroketWorld Virtual Audio";
+    /// <summary>Nombre que tuvo el dispositivo en alguna versión de desarrollo. Puede seguir instalado.</summary>
+    public const string FormerDeviceName = "CrkwVirtualAudio";
 
     /// <summary>Nombre del servicio del controlador.</summary>
     public const string ServiceName = "CrkwVirtualAudio";

@@ -57,7 +57,7 @@ Si queda el servicio:
 sc.exe delete CrkwVirtualAudio
 ```
 
-También se puede sin consola: **Administrador de dispositivos** > *Dispositivos de sonido, vídeo y juegos* > *CrkwVirtualAudio* > *Desinstalar el dispositivo*, con la casilla de eliminar el controlador marcada. En las primeras versiones se llama *CroketWorld Virtual Audio*.
+También se puede sin consola: **Administrador de dispositivos** > *Dispositivos de sonido, vídeo y juegos* > *CroketWorld Virtual Audio* > *Desinstalar el dispositivo*, con la casilla de eliminar el controlador marcada.
 
 ### 4. Si el sonido sale por otro sitio
 
@@ -163,7 +163,7 @@ If the service is still there:
 sc.exe delete CrkwVirtualAudio
 ```
 
-You can also do it without a console: **Device Manager** > *Sound, video and game controllers* > *CrkwVirtualAudio* > *Uninstall device*, with the box to remove the driver ticked. In the first versions it is called *CroketWorld Virtual Audio*.
+You can also do it without a console: **Device Manager** > *Sound, video and game controllers* > *CroketWorld Virtual Audio* > *Uninstall device*, with the box to remove the driver ticked.
 
 ### 4. If the sound comes out somewhere else
 

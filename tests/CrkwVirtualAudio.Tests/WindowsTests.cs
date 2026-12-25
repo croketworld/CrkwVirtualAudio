@@ -47,7 +47,7 @@ public sealed class WindowsTests : IDisposable
     public void Solo_reconoce_su_INF()
     {
         Assert.True(StorePackages.IsOursText(Inf));
-        Assert.True(StorePackages.IsOursText(Inf.Replace($"= \"{Product.DeviceName}\"", $"= \"{Product.FormerDeviceName}\"", StringComparison.Ordinal)));
+        Assert.True(StorePackages.IsOursText(Inf.Replace(Product.DeviceName, Product.FormerDeviceName, StringComparison.Ordinal)));
         Assert.False(StorePackages.IsOursText(Inf.Replace(@"ROOT\CrkwVirtualAudio", @"ROOT\CrkwVirtualAudio2", StringComparison.Ordinal)));
         Assert.False(StorePackages.IsOursText(Inf.Replace("CrkwVirtualAudio.cat", "otro.cat", StringComparison.Ordinal)));
         Assert.False(StorePackages.IsOursText("; CatalogFile = CrkwVirtualAudio.cat\n; x = y, ROOT\\CrkwVirtualAudio"));
@@ -64,15 +64,16 @@ public sealed class WindowsTests : IDisposable
         Assert.Matches(new Regex($@"^ServiceDesc\s*=\s*""{Regex.Escape(Product.DeviceName)}""\s*$", RegexOptions.Multiline), Inf.ReplaceLineEndings("\n"));
     }
 
-    // Los que da Windows: el nombre genérico en su idioma y, entre paréntesis, el dispositivo. Los de CroketWorld Virtual Audio son de las primeras versiones.
+    // Los que da Windows: el nombre genérico en su idioma y, entre paréntesis, el dispositivo. Los tres últimos nuestros son de versiones anteriores.
     [Theory]
-    [InlineData("Altavoces (CrkwVirtualAudio)", true)]
-    [InlineData("Speakers (2- CrkwVirtualAudio)", true)]
-    [InlineData("Micrófono (CrkwVirtualAudio)", true)]
-    [InlineData("Microphone (CrkwVirtualAudio)", true)]
+    [InlineData("Speakers (2- CroketWorld Virtual Audio)", true)]
+    [InlineData("Micrófono (CroketWorld Virtual Audio)", true)]
+    [InlineData("Microphone (CroketWorld Virtual Audio)", true)]
     [InlineData("Altavoces (CroketWorld Virtual Audio)", true)]
     [InlineData("Speakers (CroketWorld Virtual Audio)", true)]
     [InlineData("CrkwVirtualAudio Micrófono (CroketWorld Virtual Audio)", true)]
+    [InlineData("Altavoces (CrkwVirtualAudio)", true)]
+    [InlineData("Microphone (CrkwVirtualAudio)", true)]
     [InlineData("Altavoces (Realtek(R) Audio)", false)]
     [InlineData("CABLE Input (VB-Audio Virtual Cable)", false)]
     public void Reconoce_sus_extremos_por_el_nombre(string name, bool ours) => Assert.Equal(ours, WindowsAudio.IsOurs(name));

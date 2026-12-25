@@ -143,8 +143,8 @@ PKEY_AudioEndpoint_Association               = "{1DA5D803-D492-4EDD-8C23-E0C0FFE
 PKEY_AudioEndpoint_Supports_EventDriven_Mode = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E},7"
 
 ; Localizable. Windows names each endpoint in its own language, followed by DeviceDesc:
-; "Speakers (CrkwVirtualAudio)", "Microphone (CrkwVirtualAudio)".
+; "Speakers (CroketWorld Virtual Audio)", "Microphone (CroketWorld Virtual Audio)".
 ProviderName           = "CroketWorld"
 DiskName               = "CrkwVirtualAudio"
-DeviceDesc             = "CrkwVirtualAudio"
-ServiceDesc            = "CrkwVirtualAudio"
+DeviceDesc             = "CroketWorld Virtual Audio"
+ServiceDesc            = "CroketWorld Virtual Audio"

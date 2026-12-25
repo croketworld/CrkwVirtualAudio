@@ -108,8 +108,8 @@ switch ($Phase) {
         $ours = @((& $console dispositivos --json | Out-String | ConvertFrom-Json) | ForEach-Object { $_ } | Where-Object isOurs)
         if (($ours.kind | Sort-Object) -join ',' -ne 'Input,Output') { throw "Faltan extremos de sonido: $($ours.name -join ', ')" }
         # Es lo que se lee en Configuración > Sonido y en los demás programas.
-        $wrong = @($ours.name) -notmatch '\((\d+- )?CrkwVirtualAudio\)$'
-        if ($wrong) { throw "Windows no enseña el nombre CrkwVirtualAudio: $($wrong -join ', ')" }
+        $wrong = @($ours.name) -notmatch '\((\d+- )?CroketWorld Virtual Audio\)$'
+        if ($wrong) { throw "Windows no enseña el nombre CroketWorld Virtual Audio: $($wrong -join ', ')" }
     }
     'Microphone' {
         # El mismo permiso que se da en Configuración > Privacidad y seguridad > Micrófono.

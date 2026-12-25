@@ -50,10 +50,10 @@ Si no se puede instalar, dice por qué y no cambia nada:
 
 ## Usar el cable
 
-Con el controlador instalado, para llevar el sonido de un programa a otro:
+En Windows, el dispositivo de CrkwVirtualAudio aparece como **CroketWorld Virtual Audio**. Con el controlador instalado, para llevar el sonido de un programa a otro:
 
-1. En el programa que suena, elige **Altavoces (CrkwVirtualAudio)**. Si no deja elegir, hazlo en Configuración > Sistema > Sonido > Mezclador de volumen.
-2. En el programa que escucha o graba, elige **Micrófono (CrkwVirtualAudio)**.
+1. En el programa que suena, elige **Altavoces (CroketWorld Virtual Audio)**. Si no deja elegir, hazlo en Configuración > Sistema > Sonido > Mezclador de volumen.
+2. En el programa que escucha o graba, elige **Micrófono (CroketWorld Virtual Audio)**.
 
 Lo que pasa por el cable no se oye. Si te quedas sin sonido después de instalar, vuelve a elegir tu altavoz en Configuración > Sistema > Sonido.
 

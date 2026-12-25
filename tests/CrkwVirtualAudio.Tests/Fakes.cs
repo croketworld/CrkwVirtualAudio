@@ -81,8 +81,8 @@ internal sealed class FakeSystem : IDriverSystem
 internal sealed class FakeAudio : IAudioSystem
 {
     public static readonly AudioEndpoint Speaker = new("real", "Altavoces (Realtek)", EndpointKind.Output, true, false);
-    public static readonly AudioEndpoint OurSpeaker = new("ours-out", "Altavoces (CrkwVirtualAudio)", EndpointKind.Output, false, true);
-    public static readonly AudioEndpoint OurMicrophone = new("ours-in", "Micrófono (CrkwVirtualAudio)", EndpointKind.Input, false, true);
+    public static readonly AudioEndpoint OurSpeaker = new("ours-out", "Altavoces (CroketWorld Virtual Audio)", EndpointKind.Output, false, true);
+    public static readonly AudioEndpoint OurMicrophone = new("ours-in", "Micrófono (CroketWorld Virtual Audio)", EndpointKind.Input, false, true);
 
     private int _defaultReads;
 

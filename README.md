@@ -25,11 +25,13 @@ Un cable de audio virtual para Windows 11, de código abierto. Añade un altavoz
 
 ## Cómo funciona
 
+En Windows, el dispositivo de CrkwVirtualAudio aparece como **CroketWorld Virtual Audio**.
+
 ```mermaid
 flowchart LR
-    A[Programa que reproduce] --> B["Altavoz<br/>Altavoces (CrkwVirtualAudio)"]
+    A[Programa que reproduce] --> B["Altavoz<br/>Altavoces (CroketWorld Virtual Audio)"]
     B --> C[(Búfer circular<br/>en el controlador)]
-    C --> D["Micrófono<br/>Micrófono (CrkwVirtualAudio)"]
+    C --> D["Micrófono<br/>Micrófono (CroketWorld Virtual Audio)"]
     D --> E[Programa que graba]
 ```
 
@@ -187,7 +189,7 @@ Microsoft documenta que, con la integridad de memoria activada, Windows [carga c
 | «Ya hay una instalación o restos» | `crkwaudio desinstalar` |
 | Ha dejado de oírse el sonido | Windows ha elegido el altavoz virtual: cámbialo en Configuración > Sistema > Sonido |
 | «Windows no deja usar el micrófono» | Permítelo en Configuración > Privacidad y seguridad > Micrófono, también para las aplicaciones de escritorio |
-| El micrófono graba silencio | Comprueba que el programa reproduce en *CrkwVirtualAudio* y que Windows le deja usar el micrófono |
+| El micrófono graba silencio | Comprueba que el programa reproduce en *CroketWorld Virtual Audio* y que Windows le deja usar el micrófono |
 | Algo ha ido mal | [docs/ROLLBACK.md](docs/ROLLBACK.md) |
 
 ## Licencias
@@ -223,11 +225,13 @@ An open-source virtual audio cable for Windows 11. It adds a speaker that plays 
 
 ## How it works
 
+In Windows, the CrkwVirtualAudio device appears as **CroketWorld Virtual Audio**.
+
 ```mermaid
 flowchart LR
-    A[Program playing] --> B["Speaker<br/>Speakers (CrkwVirtualAudio)"]
+    A[Program playing] --> B["Speaker<br/>Speakers (CroketWorld Virtual Audio)"]
     B --> C[(Circular buffer<br/>in the driver)]
-    C --> D["Microphone<br/>Microphone (CrkwVirtualAudio)"]
+    C --> D["Microphone<br/>Microphone (CroketWorld Virtual Audio)"]
     D --> E[Program recording]
 ```
 
@@ -385,7 +389,7 @@ Microsoft documents that, with memory integrity on, Windows [loads test-signed d
 | "There is already an installation or remains" | `crkwaudio uninstall` |
 | The sound can no longer be heard | Windows has chosen the virtual speaker: change it in Settings > System > Sound |
 | "Windows does not allow the microphone to be used" | Allow it in Settings > Privacy & security > Microphone, for desktop apps too |
-| The microphone records silence | Check that the program plays on *CrkwVirtualAudio* and that Windows allows it to use the microphone |
+| The microphone records silence | Check that the program plays on *CroketWorld Virtual Audio* and that Windows allows it to use the microphone |
 | Something went wrong | [docs/ROLLBACK.md](docs/ROLLBACK.md) |
 
 ## Licences
