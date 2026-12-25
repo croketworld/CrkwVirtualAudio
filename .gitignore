@@ -25,9 +25,6 @@ data.txt
 _notas/
 
 # Archivos locales de herramientas
-CLAUDE.md
-CLAUDE.local.md
-.claude/
 GEMINI.md
 memory-bank/
 .antigravityignore

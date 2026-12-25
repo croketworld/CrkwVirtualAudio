@@ -1,0 +1,10 @@
+<Project>
+  <!-- WDK y SDK oficiales de nuget.org, restaurados en driver\packages por scripts\Build-Driver.ps1. No hay que instalarlos. -->
+  <PropertyGroup>
+    <CrkwKitVersion>10.0.28000.3231</CrkwKitVersion>
+    <CrkwPackages>$(MSBuildThisFileDirectory)packages\</CrkwPackages>
+  </PropertyGroup>
+  <Import Project="$(CrkwPackages)Microsoft.Windows.WDK.x64.$(CrkwKitVersion)\build\native\Microsoft.Windows.WDK.x64.props" />
+  <Import Project="$(CrkwPackages)Microsoft.Windows.SDK.CPP.x64.$(CrkwKitVersion)\build\native\Microsoft.Windows.SDK.cpp.x64.props" />
+  <Import Project="$(CrkwPackages)Microsoft.Windows.SDK.CPP.$(CrkwKitVersion)\build\native\Microsoft.Windows.SDK.cpp.props" />
+</Project>
