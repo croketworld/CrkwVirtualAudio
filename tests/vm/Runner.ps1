@@ -47,6 +47,7 @@ function Test-MicrophoneConsent {
     $code = $LASTEXITCODE
     "Micrófono antes de permitirlo: código $code. $text"
     if ($code -and $text -notmatch 'Privacidad y seguridad') { throw 'La consola no explica por qué no puede usar el micrófono.' }
+    if ($code -and (Test-Path (Join-Path $work 'denegado.wav'))) { throw 'Queda un archivo vacío de la grabación denegada.' }
     foreach ($key in "HKLM:\$consent", "HKCU:\$consent", "HKCU:\$consent\NonPackaged") {
         if (-not (Test-Path $key)) { $null = New-Item $key -Force }
         Set-ItemProperty $key -Name Value -Value Allow

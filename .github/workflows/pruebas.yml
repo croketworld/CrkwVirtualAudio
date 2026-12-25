@@ -17,9 +17,32 @@ defaults:
     shell: pwsh
 
 jobs:
-  windows:
+  compilar:
     runs-on: windows-2025-vs2026
-    timeout-minutes: 45
+    timeout-minutes: 30
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compilar el controlador
+        run: ./scripts/Build-Driver.ps1 -Configuration Debug, Release -Analyze
+
+      - name: Probar el búfer, el INF y el binario
+        run: |
+          ./scripts/Test-Driver.ps1 -Configuration Debug
+          ./scripts/Test-Driver.ps1 -Configuration Release
+
+      - name: Compilar y probar la solución
+        run: |
+          dotnet build CrkwVirtualAudio.slnx -c Release
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet test --project tests/CrkwVirtualAudio.Tests -c Release --no-build
+
+  sonido:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
     steps:
       - name: Descargar el código
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,21 +61,8 @@ jobs:
           "Modo de prueba: $active"
           "testmode=$($active.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
-      - name: Compilar el controlador
-        run: ./scripts/Build-Driver.ps1 -Configuration Debug, Release -Analyze
-
-      - name: Probar el búfer, el INF y el binario
-        run: |
-          ./scripts/Test-Driver.ps1 -Configuration Debug
-          ./scripts/Test-Driver.ps1 -Configuration Release
-
-      - name: Compilar y probar la solución
-        run: |
-          dotnet build CrkwVirtualAudio.slnx -c Release
-          if ($LASTEXITCODE) { exit 1 }
-          dotnet test --project tests/CrkwVirtualAudio.Tests -c Release --no-build
-
-      - name: Publicar la aplicación, sin firmar
+      - name: Compilar y publicar, sin firmar
+        if: steps.windows.outputs.testmode == 'true'
         run: ./scripts/Publish-App.ps1
 
       # La firma de prueba, el certificado y el controlador no salen de esta máquina.
