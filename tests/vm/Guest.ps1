@@ -3,7 +3,7 @@
 Fases que se ejecutan DENTRO de la máquina virtual. Fuera de una se niega a seguir.
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('Sign', 'TestMode', 'Install', 'Microphone', 'Sound', 'VerifierOn', 'VerifierOff', 'Uninstall', 'Clean')][string]$Phase)
+param([Parameter(Mandatory)][ValidateSet('Sign', 'TestMode', 'Install', 'Microphone', 'Sound', 'VerifierOn', 'VerifierCheck', 'VerifierOff', 'IntegrityOn', 'IntegrityOff', 'IntegrityCheck', 'Uninstall', 'Clean', 'Collect')][string]$Phase)
 
 $ErrorActionPreference = 'Stop'
 if ((Get-CimInstance Win32_ComputerSystem).Model -ne 'Virtual Machine') { throw 'Esto solo se ejecuta dentro de la máquina virtual de pruebas.' }
@@ -111,8 +111,46 @@ switch ($Phase) {
             if ($tone.seconds -lt 3.8 -or $tone.purity -lt 0.99 -or [Math]::Abs($tone.level - 0.25) -gt 0.0125 -or $tone.gaps -or $tone.jumps) { throw "El tono no llega bien a $file." }
         }
     }
-    'VerifierOn' { Set-Verifier '/standard', '/driver', 'CrkwVirtualAudio.sys' }
+    # Las comprobaciones normales (0x209BB) y la de compatibilidad con la integridad de memoria (0x2000000).
+    'VerifierOn' { Set-Verifier '/flags', '0x020209BB', '/driver', 'CrkwVirtualAudio.sys' }
+    'VerifierCheck' {
+        $active = & verifier.exe /query | Out-String
+        $active
+        if ($active -notmatch 'crkwvirtualaudio\.sys') { throw 'Driver Verifier no está vigilando el controlador.' }
+    }
     'VerifierOff' { Set-Verifier '/reset' }
+    { $_ -in 'IntegrityOn', 'IntegrityOff' } {
+        # No se exige arranque seguro, porque el modo de prueba obliga a quitarlo.
+        $guard = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
+        $scenario = "$guard\Scenarios\HypervisorEnforcedCodeIntegrity"
+        if (-not (Test-Path $scenario)) { $null = New-Item $scenario -Force }
+        $enabled = [int]($Phase -eq 'IntegrityOn')
+        Set-ItemProperty $guard -Name EnableVirtualizationBasedSecurity -Value $enabled -Type DWord
+        Set-ItemProperty $guard -Name RequirePlatformSecurityFeatures -Value 0 -Type DWord
+        Set-ItemProperty $scenario -Name Enabled -Value $enabled -Type DWord
+    }
+    'IntegrityCheck' {
+        $status = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard
+        $status | Format-List *Properties, SecurityServices*, VirtualizationBasedSecurityStatus, *EnforcementStatus | Out-String
+        if ($status.SecurityServicesRunning -notcontains 2) { throw 'La integridad de memoria está activada, pero no en ejecución.' }
+    }
+    'Collect' {
+        # La carpeta de resultados se crea en la primera fase: solo interesa lo que ha pasado desde entonces.
+        $start = (Get-Item $results).CreationTime
+        Copy-Item "$env:windir\INF\setupapi.dev.log", "$env:ProgramData\CrkwVirtualAudio\journal.json" $results -ErrorAction SilentlyContinue
+        Get-PnpDevice -Class MEDIA, AudioEndpoint -ErrorAction SilentlyContinue | Format-Table Status, Problem, Class, FriendlyName, InstanceId -AutoSize |
+            Out-String -Width 220 | Tee-Object (Join-Path $results 'dispositivos.txt')
+        foreach ($log in 'System', 'Microsoft-Windows-CodeIntegrity/Operational') {
+            Get-WinEvent -FilterHashtable @{ LogName = $log; StartTime = $start; Level = 1, 2, 3 } -ErrorAction SilentlyContinue |
+                Format-List TimeCreated, ProviderName, Id, Message | Out-String -Width 220 | Add-Content (Join-Path $results 'eventos.txt') -Encoding UTF8
+        }
+        $dumps = Get-ChildItem "$env:windir\Minidump", "$env:windir\LiveKernelReports", "$env:windir\MEMORY.DMP" -Recurse -Filter *.dmp -ErrorAction SilentlyContinue |
+            Where-Object LastWriteTime -GT $start
+        if ($dumps) {
+            $dumps | Format-Table FullName, Length, LastWriteTime | Out-String -Width 220 | Tee-Object (Join-Path $results 'volcados.txt')
+            throw 'Windows ha creado volcados de memoria durante la prueba.'
+        }
+    }
     'Uninstall' {
         Invoke-Console 'desinstalar'
         Invoke-Console 'desinstalar'

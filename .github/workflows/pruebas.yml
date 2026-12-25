@@ -34,6 +34,9 @@ jobs:
           ./scripts/Test-Driver.ps1 -Configuration Debug
           ./scripts/Test-Driver.ps1 -Configuration Release
 
+      - name: Analizar y simular los guiones de la máquina virtual
+        run: ./tests/vm/Test-VmScripts.ps1
+
       - name: Compilar y probar la solución
         run: |
           dotnet build CrkwVirtualAudio.slnx -c Release

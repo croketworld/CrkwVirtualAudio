@@ -20,7 +20,6 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 if ((bcdedit.exe | Out-String) -notmatch 'testsigning\s+Yes') { throw 'El modo de prueba no está activo y esta máquina no se puede reiniciar.' }
 
 $work = Join-Path $env:RUNNER_TEMP 'crkwva'
-$start = Get-Date
 $null = New-Item -ItemType Directory -Force $work, $Results
 Copy-Item (Join-Path $App '*') $work -Recurse
 Copy-Item (Join-Path $PSScriptRoot 'Guest.ps1') $work
@@ -62,18 +61,7 @@ try {
     Invoke-Phase Clean
 }
 finally {
-    Copy-Item (Join-Path $work 'results\*') $Results -ErrorAction SilentlyContinue
-    Copy-Item "$env:windir\INF\setupapi.dev.log" $Results -ErrorAction SilentlyContinue
-    Copy-Item "$env:ProgramData\CrkwVirtualAudio\journal.json" $Results -ErrorAction SilentlyContinue
-    Get-PnpDevice -Class MEDIA, AudioEndpoint -ErrorAction SilentlyContinue | Format-Table Status, Class, FriendlyName, InstanceId -AutoSize |
-        Out-String -Width 220 | Tee-Object (Join-Path $Results 'dispositivos.txt')
-    foreach ($log in 'System', 'Microsoft-Windows-CodeIntegrity/Operational') {
-        Get-WinEvent -FilterHashtable @{ LogName = $log; StartTime = $start; Level = 1, 2, 3 } -ErrorAction SilentlyContinue |
-            Format-List TimeCreated, ProviderName, Id, Message | Out-String -Width 220 | Add-Content (Join-Path $Results 'eventos.txt')
-    }
-    $dumps = Get-ChildItem "$env:windir\Minidump", "$env:windir\LiveKernelReports", "$env:windir\MEMORY.DMP" -Recurse -Filter *.dmp -ErrorAction SilentlyContinue |
-        Where-Object LastWriteTime -GT $start
-    if ($dumps) { $dumps | Format-Table FullName, Length, LastWriteTime | Out-String -Width 220 | Tee-Object (Join-Path $Results 'volcados.txt') }
+    try { Invoke-Phase Collect }
+    finally { Copy-Item (Join-Path $work 'results\*') $Results -ErrorAction SilentlyContinue }
 }
-if ($dumps) { throw 'Windows ha creado volcados de memoria durante la prueba.' }
 'Sonido comprobado dos veces y sin restos.'

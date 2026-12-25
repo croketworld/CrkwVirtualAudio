@@ -11,7 +11,7 @@
 Un cable de audio virtual para Windows 11, de código abierto. Añade un altavoz que no suena en ningún sitio y un micrófono que devuelve lo que se reproduce en él.
 
 > [!WARNING]
-> **Versión 0.0.1, en desarrollo.** El controlador se instala, suena y se desinstala bien en una máquina virtual con Windows Server 2025, pero **todavía no se ha probado en Windows 11, ni tras reiniciar, ni con Driver Verifier**. No lo instales en un equipo que te importe: pruébalo antes en una máquina virtual.
+> **Versión 0.0.1, en desarrollo.** El controlador se instala, suena y se desinstala bien en una máquina virtual con Windows Server 2025, pero **todavía no se ha probado en Windows 11, ni tras reiniciar, ni con Driver Verifier, ni con la integridad de memoria activada**. No lo instales en un equipo que te importe: pruébalo antes en una máquina virtual.
 
 **Índice:** [Para qué sirve](#para-qué-sirve) · [Cómo funciona](#cómo-funciona) · [Requisitos y firma](#requisitos-y-firma) · [Instalar y desinstalar](#instalar-y-desinstalar) · [Consola](#consola) · [Aplicación](#aplicación) · [Compilar](#compilar) · [Pruebas](#pruebas) · [Problemas](#problemas) · [Licencias](#licencias) · [Contribuir](#contribuir)
 
@@ -150,15 +150,17 @@ Ninguna instala nada. Las primeras prueban el búfer del controlador en modo usu
 
 En cada cambio, [GitHub Actions](.github/workflows/pruebas.yml) compila todo y, en una máquina desechable, instala el controlador, reproduce un tono, lo graba por el altavoz y por el micrófono, compara frecuencia, nivel y continuidad, lo desinstala y busca restos. Lo hace dos veces seguidas.
 
-La prueba completa, con reinicios y en Windows 11, se hace en una máquina virtual de Hyper-V, con los guiones de [tests/vm](tests/vm):
+La prueba completa, en Windows 11 y con reinicios, se hace con una sola orden en una máquina virtual de Hyper-V. Hace falta una ISO de Windows 11 x64 que incluya la edición Pro, Hyper-V ya instalado, 80 GB libres y una consola de administrador:
 
 ```powershell
-.\tests\vm\Test-VmHost.ps1 -Iso Windows11.iso      # dice qué falta; no cambia nada
-.\tests\vm\New-TestVm.ps1 -Iso Windows11.iso -Folder E:\vm
-.\tests\vm\Invoke-VmTest.ps1 -Credential (Get-Credential)
+.\tests\vm\Invoke-VmTest.ps1 -Iso Windows11.iso -WhatIf   # dice qué falta; no cambia nada ni necesita administrador
+.\tests\vm\Invoke-VmTest.ps1 -Iso Windows11.iso
+.\tests\vm\Remove-TestVm.ps1                              # quita solo lo que creó el anterior
 ```
 
-Crea un punto de control, instala, compara lo que suena con lo que graba el micrófono, reinicia, repite con Driver Verifier, desinstala, busca restos y vuelve al punto de control. **Estos guiones aún no se han ejecutado.**
+Crea la máquina sin red, instala Windows sin preguntar (al hacerlo se aceptan sus condiciones de licencia), guarda un punto de control y prueba: instala el controlador, compara lo que suena con lo que se graba, reinicia, repite con Driver Verifier y después con la integridad de memoria, desinstala y busca restos. Los resultados quedan en `artifacts\vm-results`. Si la repites, aprovecha la máquina ya instalada. **Aún no se ha ejecutado:** `Test-VmScripts.ps1` solo comprueba lo que se puede sin administrador.
+
+Microsoft documenta que, con la integridad de memoria activada, Windows [carga controladores con firma de prueba](https://learn.microsoft.com/windows-hardware/drivers/install/the-testsigning-boot-configuration-option) si el modo de prueba está activo, pero nunca sin firmar. Con este controlador todavía no se ha comprobado.
 
 ## Problemas
 
@@ -191,7 +193,7 @@ Abre una incidencia antes de un cambio grande. Trabaja en una rama que salga de 
 An open-source virtual audio cable for Windows 11. It adds a speaker that plays nowhere and a microphone that returns whatever is played on it.
 
 > [!WARNING]
-> **Version 0.0.1, under development.** The driver installs, plays and uninstalls correctly in a virtual machine running Windows Server 2025, but **it has not yet been tested on Windows 11, after a restart or with Driver Verifier**. Do not install it on a computer you care about: try it in a virtual machine first.
+> **Version 0.0.1, under development.** The driver installs, plays and uninstalls correctly in a virtual machine running Windows Server 2025, but **it has not yet been tested on Windows 11, after a restart, with Driver Verifier or with memory integrity on**. Do not install it on a computer you care about: try it in a virtual machine first.
 
 **Contents:** [What it is for](#what-it-is-for) · [How it works](#how-it-works) · [Requirements and signing](#requirements-and-signing) · [Installing and uninstalling](#installing-and-uninstalling) · [Console](#console) · [Application](#application) · [Building](#building) · [Testing](#testing) · [Troubleshooting](#troubleshooting) · [Licences](#licences) · [Contributing](#contributing)
 
@@ -330,15 +332,17 @@ Neither installs anything. The former tests the driver's buffer in user mode, an
 
 On every change, [GitHub Actions](.github/workflows/pruebas.yml) builds everything and, on a disposable machine, installs the driver, plays a tone, records it from the speaker and the microphone, compares frequency, level and continuity, uninstalls it and looks for remains. It does so twice in a row.
 
-The full test, with restarts and on Windows 11, takes place in a Hyper-V virtual machine, with the scripts in [tests/vm](tests/vm):
+The full test, on Windows 11 and with restarts, takes a single command and a Hyper-V virtual machine. It needs a Windows 11 x64 ISO that includes the Pro edition, Hyper-V already installed, 80 GB free and an administrator console:
 
 ```powershell
-.\tests\vm\Test-VmHost.ps1 -Iso Windows11.iso      # says what is missing; changes nothing
-.\tests\vm\New-TestVm.ps1 -Iso Windows11.iso -Folder E:\vm
-.\tests\vm\Invoke-VmTest.ps1 -Credential (Get-Credential)
+.\tests\vm\Invoke-VmTest.ps1 -Iso Windows11.iso -WhatIf   # says what is missing; changes nothing and needs no administrator
+.\tests\vm\Invoke-VmTest.ps1 -Iso Windows11.iso
+.\tests\vm\Remove-TestVm.ps1                              # removes only what the previous one created
 ```
 
-It creates a checkpoint, installs, compares what is played with what the microphone records, restarts, repeats with Driver Verifier, uninstalls, looks for remains and goes back to the checkpoint. **These scripts have not been run yet.**
+It creates the machine without a network, installs Windows unattended (which accepts its licence terms), saves a checkpoint and tests: it installs the driver, compares what is played with what is recorded, restarts, repeats with Driver Verifier and then with memory integrity, uninstalls and looks for remains. The results are left in `artifacts\vm-results`. If you repeat it, it reuses the installed machine. **It has not been run yet:** `Test-VmScripts.ps1` only checks what can be checked without an administrator.
+
+Microsoft documents that, with memory integrity on, Windows [loads test-signed drivers](https://learn.microsoft.com/windows-hardware/drivers/install/the-testsigning-boot-configuration-option) if test mode is active, but never unsigned ones. This has not been checked with this driver yet.
 
 ## Troubleshooting
 
