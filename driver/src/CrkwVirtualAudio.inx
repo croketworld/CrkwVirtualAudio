@@ -49,7 +49,8 @@ HKR,Drivers\wave\wdmaud.drv,Description,,%DeviceDesc%
 HKR,Drivers\mixer\wdmaud.drv,Description,,%DeviceDesc%
 
 ; Names shown by Windows for each endpoint. The GUIDs are the pin names of
-; speakertoptable.h and microphonetoptable.h.
+; speakertoptable.h and microphonetoptable.h. Windows ignores the one of speakers and
+; shows its own, "Speakers (DeviceDesc)": that is why DeviceDesc carries the name.
 HKR,MediaCategories\%GUID_SpeakerName%,Name,,%SpeakerEndpointName%
 HKR,MediaCategories\%GUID_MicrophoneName%,Name,,%MicrophoneEndpointName%
 
@@ -153,7 +154,7 @@ PKEY_AudioEndpoint_Supports_EventDriven_Mode = "{1DA5D803-D492-4EDD-8C23-E0C0FFE
 ; Localizable
 ProviderName           = "CroketWorld"
 DiskName               = "CrkwVirtualAudio"
-DeviceDesc             = "CroketWorld Virtual Audio"
-ServiceDesc            = "CroketWorld Virtual Audio"
+DeviceDesc             = "CrkwVirtualAudio"
+ServiceDesc            = "CrkwVirtualAudio"
 SpeakerEndpointName    = "CrkwVirtualAudio"
 MicrophoneEndpointName = "CrkwVirtualAudio Micrófono"

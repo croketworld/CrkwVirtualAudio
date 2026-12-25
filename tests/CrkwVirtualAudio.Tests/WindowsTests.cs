@@ -52,10 +52,34 @@ public sealed class WindowsTests : IDisposable
     public void Solo_reconoce_su_INF()
     {
         Assert.True(StorePackages.IsOursText(Inf));
+        Assert.True(StorePackages.IsOursText(Inf.Replace($"= \"{Product.DeviceName}\"", $"= \"{Product.FormerDeviceName}\"", StringComparison.Ordinal)));
         Assert.False(StorePackages.IsOursText(Inf.Replace(@"ROOT\CrkwVirtualAudio", @"ROOT\CrkwVirtualAudio2", StringComparison.Ordinal)));
         Assert.False(StorePackages.IsOursText(Inf.Replace("CrkwVirtualAudio.cat", "otro.cat", StringComparison.Ordinal)));
         Assert.False(StorePackages.IsOursText("; CatalogFile = CrkwVirtualAudio.cat\n; x = y, ROOT\\CrkwVirtualAudio"));
     }
+
+    [Fact]
+    public void El_INF_esta_en_UTF16_para_que_Windows_lea_las_tildes() =>
+        Assert.Equal([0xFF, 0xFE], File.ReadAllBytes(Path.Combine(Repository, "driver", "src", "CrkwVirtualAudio.inx"))[..2]);
+
+    [Fact]
+    public void El_INF_llama_al_dispositivo_como_la_libreria()
+    {
+        Assert.Matches(new Regex($@"^DeviceDesc\s*=\s*""{Regex.Escape(Product.DeviceName)}""\s*$", RegexOptions.Multiline), Inf.ReplaceLineEndings("\n"));
+        Assert.Matches(new Regex($@"^ServiceDesc\s*=\s*""{Regex.Escape(Product.DeviceName)}""\s*$", RegexOptions.Multiline), Inf.ReplaceLineEndings("\n"));
+    }
+
+    // Los que da Windows: el altavoz siempre lleva el nombre genérico, en el idioma de Windows. Con el nombre anterior, como en Windows 11 y en GitHub.
+    [Theory]
+    [InlineData("Altavoces (CrkwVirtualAudio)", true)]
+    [InlineData("Speakers (2- CrkwVirtualAudio)", true)]
+    [InlineData("CrkwVirtualAudio Micrófono (CrkwVirtualAudio)", true)]
+    [InlineData("Altavoces (CroketWorld Virtual Audio)", true)]
+    [InlineData("Speakers (CroketWorld Virtual Audio)", true)]
+    [InlineData("CrkwVirtualAudio Micrófono (CroketWorld Virtual Audio)", true)]
+    [InlineData("Altavoces (Realtek(R) Audio)", false)]
+    [InlineData("CABLE Input (VB-Audio Virtual Cable)", false)]
+    public void Reconoce_sus_extremos_por_el_nombre(string name, bool ours) => Assert.Equal(ours, WindowsAudio.IsOurs(name));
 
     [Theory]
     [InlineData("ROOT\\CrkwVirtualAudio\0\0", true)]

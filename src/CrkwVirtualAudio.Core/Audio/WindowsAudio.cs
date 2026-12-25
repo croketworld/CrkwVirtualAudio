@@ -16,7 +16,8 @@ public sealed class WindowsAudio : IAudioSystem
     private static readonly WaveFormat Format = new(48_000, 16, 2);
 
     /// <summary>Si por el nombre es un extremo de CrkwVirtualAudio.</summary>
-    public static bool IsOurs(string name) => name.Contains(Product.DeviceName, StringComparison.OrdinalIgnoreCase);
+    public static bool IsOurs(string name) => 
+        name.Contains(Product.DeviceName, StringComparison.OrdinalIgnoreCase) || name.Contains(Product.FormerDeviceName, StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc/>
     public IReadOnlyList<AudioEndpoint> List()

@@ -27,9 +27,9 @@ Un cable de audio virtual para Windows 11, de código abierto. Añade un altavoz
 
 ```mermaid
 flowchart LR
-    A[Programa que reproduce] --> B["Altavoz<br/>CrkwVirtualAudio"]
+    A[Programa que reproduce] --> B["Altavoz<br/>Altavoces (CrkwVirtualAudio)"]
     B --> C[(Búfer circular<br/>en el controlador)]
-    C --> D["Micrófono<br/>CrkwVirtualAudio Micrófono"]
+    C --> D["Micrófono<br/>CrkwVirtualAudio Micrófono (CrkwVirtualAudio)"]
     D --> E[Programa que graba]
 ```
 
@@ -225,9 +225,9 @@ An open-source virtual audio cable for Windows 11. It adds a speaker that plays 
 
 ```mermaid
 flowchart LR
-    A[Program playing] --> B["Speaker<br/>CrkwVirtualAudio"]
+    A[Program playing] --> B["Speaker<br/>Speakers (CrkwVirtualAudio)"]
     B --> C[(Circular buffer<br/>in the driver)]
-    C --> D["Microphone<br/>CrkwVirtualAudio Micrófono"]
+    C --> D["Microphone<br/>CrkwVirtualAudio Micrófono (CrkwVirtualAudio)"]
     D --> E[Program recording]
 ```
 

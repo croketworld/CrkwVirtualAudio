@@ -52,8 +52,8 @@ Si no se puede instalar, dice por qué y no cambia nada:
 
 Con el controlador instalado, para llevar el sonido de un programa a otro:
 
-1. En el programa que suena, elige el altavoz **CrkwVirtualAudio**. Si no deja elegir, hazlo en Configuración > Sistema > Sonido > Mezclador de volumen.
-2. En el programa que escucha o graba, elige el micrófono **CrkwVirtualAudio Micrófono**.
+1. En el programa que suena, elige **Altavoces (CrkwVirtualAudio)**. Si no deja elegir, hazlo en Configuración > Sistema > Sonido > Mezclador de volumen.
+2. En el programa que escucha o graba, elige **CrkwVirtualAudio Micrófono (CrkwVirtualAudio)**.
 
 Lo que pasa por el cable no se oye. Si te quedas sin sonido después de instalar, vuelve a elegir tu altavoz en Configuración > Sistema > Sonido.
 
