@@ -172,20 +172,12 @@ function Test-Guest {
     }
     finally { Remove-PSSession $session }
 
-    # Primero sin integridad de memoria, para separar sus fallos de los demás.
-    'Sign', 'TestMode', 'Microphone', 'IntegrityOff' | ForEach-Object { Invoke-Phase $_ }
-    Invoke-GuestRestart
-    'Install', 'Sound' | ForEach-Object { Invoke-Phase $_ }
-    Invoke-GuestRestart
-    'Sound', 'VerifierOn' | ForEach-Object { Invoke-Phase $_ }
-    Invoke-GuestRestart
-    'Sound', 'VerifierCheck', 'Uninstall', 'Install', 'Uninstall', 'VerifierOff', 'IntegrityOn' | ForEach-Object { Invoke-Phase $_ }
-    Invoke-GuestRestart
-    'IntegrityCheck', 'Install', 'Sound' | ForEach-Object { Invoke-Phase $_ }
-    Invoke-GuestRestart
-    'IntegrityCheck', 'Sound', 'Uninstall' | ForEach-Object { Invoke-Phase $_ }
-    Invoke-GuestRestart
-    'Clean', 'Collect' | ForEach-Object { Invoke-Phase $_ }
+    $first = $true
+    foreach ($group in Get-TestPlan) {
+        if (-not $first) { Invoke-GuestRestart }
+        $first = $false
+        $group | ForEach-Object { Invoke-Phase $_ }
+    }
 }
 
 function Copy-Result {

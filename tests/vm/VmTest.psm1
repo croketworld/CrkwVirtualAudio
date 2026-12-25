@@ -35,8 +35,8 @@ function Get-WindowsImageInfo([Parameter(Mandatory)][string]$Iso) {
     [pscustomobject]@{ index = [int]$image.INDEX; language = $image.WINDOWS.LANGUAGES.DEFAULT; build = [int]$image.WINDOWS.VERSION.BUILD }
 }
 
-# Crea una ISO con el archivo de respuestas, usando lo que ya trae Windows (IMAPI). No necesita administrador.
-function Export-AnswerDisc([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Image, [Parameter(Mandatory)][pscredential]$Credential) {
+# Crea una ISO con el contenido de una carpeta, usando lo que ya trae Windows (IMAPI). No necesita administrador.
+function Export-Disc([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Label) {
     if (-not ('CrkwVmTest.ComStream' -as [type])) {
         Add-Type -TypeDefinition @'
 using System;
@@ -70,6 +70,21 @@ namespace CrkwVmTest
 }
 '@
     }
+    $disc = New-Object -ComObject IMAPI2FS.MsftFileSystemImage
+    $disc.FileSystemsToCreate = 3 # ISO 9660 y Joliet
+    $disc.FreeMediaBlocks = 0 # Sin límite de tamaño
+    $disc.VolumeName = $Label
+    $disc.Root.AddTree($Source, $false)
+    $image = $disc.CreateResultImage()
+    $stream = $image.ImageStream
+    [CrkwVmTest.ComStream]::Save($stream, $Path)
+    # Hasta soltarlos, IMAPI deja abiertos los archivos de la carpeta y no se pueden borrar.
+    foreach ($object in $stream, $image, $disc) { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($object) }
+    [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+}
+
+# Disco con el archivo de respuestas para instalar Windows sin intervención.
+function Export-AnswerDisc([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Image, [Parameter(Mandatory)][pscredential]$Credential) {
     $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'autounattend.xml'))
     $values = @{ Idioma = $Image.language; Imagen = $Image.index; Usuario = $Credential.UserName; Clave = $Credential.GetNetworkCredential().Password }
     foreach ($name in $values.Keys) { $text = $text.Replace("{{$name}}", [Security.SecurityElement]::Escape($values[$name])) }
@@ -77,11 +92,7 @@ namespace CrkwVmTest
     $null = New-Item -ItemType Directory $source
     try {
         [IO.File]::WriteAllText((Join-Path $source 'autounattend.xml'), $text)
-        $disc = New-Object -ComObject IMAPI2FS.MsftFileSystemImage
-        $disc.FileSystemsToCreate = 3 # ISO 9660 y Joliet
-        $disc.VolumeName = 'RESPUESTAS'
-        $disc.Root.AddTree($source, $false)
-        [CrkwVmTest.ComStream]::Save($disc.CreateResultImage().ImageStream, $Path)
+        Export-Disc -Path $Path -Source $source -Label 'RESPUESTAS'
     }
     finally { Remove-Item $source -Recurse -Force }
 }
@@ -108,4 +119,23 @@ function Get-HostProblem([Parameter(Mandatory)][string]$Folder, [switch]$Reuse) 
     }
 }
 
-Export-ModuleMember -Function Get-WindowsImageInfo, Export-AnswerDisc, Get-RandomCredential, Get-HostProblem
+# Lo que se prueba en Windows 11. Entre un grupo y el siguiente se reinicia.
+function Get-TestPlan([switch]$Setup, [switch]$SetupOnly) {
+    if ($SetupOnly) {
+        , @('Sign', 'TestMode')
+        , @('Setup')
+        , @('Clean', 'Collect')
+        return
+    }
+    # Primero sin integridad de memoria, para separar sus fallos de los demás.
+    , @('Sign', 'TestMode', 'Microphone', 'IntegrityOff')
+    , @('Install', 'Sound')
+    , @('Sound', 'VerifierOn')
+    , @('Sound', 'VerifierCheck', 'Uninstall', 'Install', 'Uninstall', 'VerifierOff', 'IntegrityOn')
+    , @('IntegrityCheck', 'Install', 'Sound')
+    , @('IntegrityCheck', 'Sound', 'Uninstall')
+    if ($Setup) { , @('Clean', 'Setup') }
+    , @('Clean', 'Collect')
+}
+
+Export-ModuleMember -Function Get-TestPlan, Export-Disc, Get-WindowsImageInfo, Export-AnswerDisc, Get-RandomCredential, Get-HostProblem

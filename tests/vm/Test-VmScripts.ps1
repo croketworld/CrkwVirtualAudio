@@ -29,10 +29,7 @@ function Export-FakeIso([string]$Path, [string]$Edition, [string]$Architecture =
     [BitConverter]::GetBytes([long]$data.Length -bor (2L -shl 56)).CopyTo($header, 72)
     [BitConverter]::GetBytes([long]208).CopyTo($header, 80)
     [IO.File]::WriteAllBytes((Join-Path $source 'sources\install.wim'), [byte[]]($header + $data))
-    $disc = New-Object -ComObject IMAPI2FS.MsftFileSystemImage
-    $disc.FileSystemsToCreate = 3
-    $disc.Root.AddTree($source, $false)
-    [CrkwVmTest.ComStream]::Save($disc.CreateResultImage().ImageStream, $Path)
+    Export-Disc -Path $Path -Source $source -Label 'WINDOWS'
 }
 
 function Invoke-Script([string]$Script, [string[]]$Arguments) {
