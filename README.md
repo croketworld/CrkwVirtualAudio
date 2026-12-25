@@ -13,6 +13,8 @@ Un cable de audio virtual para Windows 11, de código abierto. Añade un altavoz
 > [!WARNING]
 > **Versión 0.0.1, en desarrollo.** El controlador se instala, suena y se desinstala bien en máquinas virtuales con Windows 11 Pro (compilación 26300) y Windows Server 2025. En Windows 11 también sigue sonando al apagar y volver a encender, con Driver Verifier y con la integridad de memoria en ejecución. **Todavía no se ha probado en un equipo real ni tiene la firma de Microsoft.** No lo instales en un equipo que te importe: pruébalo antes en una máquina virtual.
 
+**Guía de usuario, paso a paso y con capturas:** [docs/guia-usuario.es-ES.md](docs/guia-usuario.es-ES.md)
+
 **Índice:** [Para qué sirve](#para-qué-sirve) · [Cómo funciona](#cómo-funciona) · [Requisitos y firma](#requisitos-y-firma) · [Instalar y desinstalar](#instalar-y-desinstalar) · [Consola](#consola) · [Aplicación](#aplicación) · [Compilar](#compilar) · [Pruebas](#pruebas) · [Problemas](#problemas) · [Licencias](#licencias) · [Contribuir](#contribuir)
 
 ## Para qué sirve
@@ -180,6 +182,8 @@ Microsoft documenta que, con la integridad de memoria activada, Windows [carga c
 |---|---|
 | «El controlador no está firmado» | Es lo normal si lo has compilado tú. Usa los guiones de la máquina virtual, que lo firman dentro de ella |
 | «Windows no está en modo de prueba» | Mira [Requisitos y firma](#requisitos-y-firma) |
+| «Falta CrkwVirtualAudio.inf» | La carpeta elegida no es la del controlador: usa la carpeta `driver` que acompaña a la aplicación |
+| «Windows espera un reinicio» | Reinicia y repítelo |
 | «Ya hay una instalación o restos» | `crkwaudio desinstalar` |
 | Ha dejado de oírse el sonido | Windows ha elegido el altavoz virtual: cámbialo en Configuración > Sistema > Sonido |
 | «Windows no deja usar el micrófono» | Permítelo en Configuración > Privacidad y seguridad > Micrófono, también para las aplicaciones de escritorio |
@@ -206,6 +210,8 @@ An open-source virtual audio cable for Windows 11. It adds a speaker that plays 
 
 > [!WARNING]
 > **Version 0.0.1, under development.** The driver installs, plays and uninstalls correctly in virtual machines running Windows 11 Pro (build 26300) and Windows Server 2025. On Windows 11 it also keeps playing after shutting down and starting again, with Driver Verifier and with memory integrity running. **It has not been tested on a real computer yet and it is not signed by Microsoft.** Do not install it on a computer you care about: try it in a virtual machine first.
+
+**User guide, step by step and with screenshots:** [docs/user-guide.en-GB.md](docs/user-guide.en-GB.md)
 
 **Contents:** [What it is for](#what-it-is-for) · [How it works](#how-it-works) · [Requirements and signing](#requirements-and-signing) · [Installing and uninstalling](#installing-and-uninstalling) · [Console](#console) · [Application](#application) · [Building](#building) · [Testing](#testing) · [Troubleshooting](#troubleshooting) · [Licences](#licences) · [Contributing](#contributing)
 
@@ -374,6 +380,8 @@ Microsoft documents that, with memory integrity on, Windows [loads test-signed d
 |---|---|
 | "The driver is not signed" | Expected if you built it yourself. Use the virtual machine scripts, which sign it inside the machine |
 | "Windows is not in test mode" | See [Requirements and signing](#requirements-and-signing) |
+| "CrkwVirtualAudio.inf is missing" | The chosen folder is not the driver one: use the `driver` folder that comes with the application |
+| "Windows is waiting for a restart" | Restart and try again |
 | "There is already an installation or remains" | `crkwaudio uninstall` |
 | The sound can no longer be heard | Windows has chosen the virtual speaker: change it in Settings > System > Sound |
 | "Windows does not allow the microphone to be used" | Allow it in Settings > Privacy & security > Microphone, for desktop apps too |
