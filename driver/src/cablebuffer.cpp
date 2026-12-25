@@ -128,6 +128,12 @@ unsigned int CableBuffer::Read(void *Destination, unsigned int Size)
     unsigned int   wanted = WholeFrames(Size);
     unsigned int   copied = 0;
 
+    // memcpy does not accept a null pointer, not even for zero bytes.
+    if (Size == 0)
+    {
+        return 0;
+    }
+
     if (m_WriterActive)
     {
         // Both ends move in steps that do not coincide. The reserve covers the larger one.
