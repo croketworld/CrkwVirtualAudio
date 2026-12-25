@@ -11,7 +11,7 @@
 Un cable de audio virtual para Windows 11, de código abierto. Añade un altavoz que no suena en ningún sitio y un micrófono que devuelve lo que se reproduce en él.
 
 > [!WARNING]
-> **Versión 0.0.1, en desarrollo.** El controlador se instala, suena y se desinstala bien en máquinas virtuales con Windows 11 Pro (compilación 26300) y Windows Server 2025. En Windows 11 también sigue sonando al apagar y volver a encender, con Driver Verifier y con la integridad de memoria en ejecución. **Todavía no se ha probado en un equipo real ni tiene la firma de Microsoft.** No lo instales en un equipo que te importe: pruébalo antes en una máquina virtual.
+> **Versión 0.0.1, en desarrollo.** El controlador se instala, suena y se desinstala bien con la consola en una máquina virtual con Windows Server 2025. Una versión anterior pasó también la prueba en Windows 11 Pro (compilación 26300), donde siguió sonando al apagar y volver a encender, con Driver Verifier y con la integridad de memoria en ejecución. **Todavía no se ha probado en un equipo real, ni se ha instalado desde los botones de la aplicación, ni tiene la firma de Microsoft.** No lo instales en un equipo que te importe: pruébalo antes en una máquina virtual.
 
 **Guía de usuario, paso a paso y con capturas:** [docs/guia-usuario.es-ES.md](docs/guia-usuario.es-ES.md)
 
@@ -162,7 +162,7 @@ La prueba completa en Windows 11 tiene dos vías. **Con QEMU** no hace falta ser
 .\tests\vm\Invoke-QemuTest.ps1 -Image Windows11.qcow2
 ```
 
-Trabaja sobre un disco temporal, sin ventana y sin red, y al terminar comprueba que la imagen sigue igual. Instala el controlador, compara lo que suena con lo que se graba, apaga y vuelve a encender, repite con Driver Verifier y con la integridad de memoria, desinstala y busca restos. Si el equipo va muy cargado, la máquina se para a ratos y el sonido se corta: la prueba mide esas paradas, repite la toma y solo aprueba con una limpia. Es la vía con la que se ha probado esta versión.
+Trabaja sobre un disco temporal, sin ventana y sin red, y al terminar comprueba que la imagen sigue igual. Instala el controlador, compara lo que suena con lo que se graba, apaga y vuelve a encender, repite con Driver Verifier y con la integridad de memoria, desinstala y busca restos. Si el equipo va muy cargado, la máquina se para a ratos y el sonido se corta: la prueba mide esas paradas, repite la toma y solo aprueba con una limpia. Con esta vía se probó en Windows 11 una versión anterior.
 
 **Con Hyper-V** la máquina se crea sola. Hace falta una ISO de Windows 11 x64 que incluya la edición Pro, Hyper-V ya instalado, 80 GB libres y una consola de administrador:
 
@@ -209,7 +209,7 @@ Abre una incidencia antes de un cambio grande. Trabaja en una rama que salga de 
 An open-source virtual audio cable for Windows 11. It adds a speaker that plays nowhere and a microphone that returns whatever is played on it.
 
 > [!WARNING]
-> **Version 0.0.1, under development.** The driver installs, plays and uninstalls correctly in virtual machines running Windows 11 Pro (build 26300) and Windows Server 2025. On Windows 11 it also keeps playing after shutting down and starting again, with Driver Verifier and with memory integrity running. **It has not been tested on a real computer yet and it is not signed by Microsoft.** Do not install it on a computer you care about: try it in a virtual machine first.
+> **Version 0.0.1, under development.** The driver installs, plays and uninstalls correctly with the console in a virtual machine running Windows Server 2025. An earlier version also passed the test on Windows 11 Pro (build 26300), where it kept playing after shutting down and starting again, with Driver Verifier and with memory integrity running. **It has not been tested on a real computer yet, it has not been installed with the buttons of the application, and it is not signed by Microsoft.** Do not install it on a computer you care about: try it in a virtual machine first.
 
 **User guide, step by step and with screenshots:** [docs/user-guide.en-GB.md](docs/user-guide.en-GB.md)
 
@@ -360,7 +360,7 @@ There are two ways to run the full test on Windows 11. **With QEMU** you do not 
 .\tests\vm\Invoke-QemuTest.ps1 -Image Windows11.qcow2
 ```
 
-It works on a temporary disk, with no window and no network, and at the end it checks that the image has not changed. It installs the driver, compares what is played with what is recorded, shuts down and starts again, repeats with Driver Verifier and with memory integrity, uninstalls and looks for remains. On a very busy computer the machine stalls now and then and the sound breaks up: the test measures those stalls, repeats the take and only passes with a clean one. This is how this version was tested.
+It works on a temporary disk, with no window and no network, and at the end it checks that the image has not changed. It installs the driver, compares what is played with what is recorded, shuts down and starts again, repeats with Driver Verifier and with memory integrity, uninstalls and looks for remains. On a very busy computer the machine stalls now and then and the sound breaks up: the test measures those stalls, repeats the take and only passes with a clean one. An earlier version was tested this way on Windows 11.
 
 **With Hyper-V** the machine is created for you. It needs a Windows 11 x64 ISO that includes the Pro edition, Hyper-V already installed, 80 GB free and an administrator console:
 
