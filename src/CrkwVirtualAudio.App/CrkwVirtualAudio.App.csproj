@@ -16,6 +16,11 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(WindowsAppSDKSelfContained)' == 'true'">
+    <!-- El arranque autónomo de Windows App SDK añade código de Microsoft que no cumple esta regla. -->
+    <NoWarn>$(NoWarn);CA5392</NoWarn>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />

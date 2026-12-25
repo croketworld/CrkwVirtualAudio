@@ -137,7 +137,7 @@ Hace falta Windows 11 x64, PowerShell 7, el [SDK de .NET 11](https://dotnet.micr
 .\scripts\Publish-App.ps1
 ```
 
-El primero compila el controlador, sin firmar, con los avisos como errores y el análisis de código para controladores. El segundo deja la aplicación, la consola y el controlador en `artifacts\app`.
+El primero compila el controlador, sin firmar, con los avisos como errores y el análisis de código para controladores. El segundo deja la aplicación, la consola y el controlador en `artifacts\app`. Con `-SelfContained` incluye también .NET y Windows App Runtime, y no hay que instalarlos.
 
 ## Pruebas
 
@@ -314,7 +314,7 @@ You need Windows 11 x64, PowerShell 7, the [.NET 11 SDK](https://dotnet.microsof
 .\scripts\Publish-App.ps1
 ```
 
-The first one builds the driver, unsigned, with warnings as errors and driver code analysis. The second one leaves the application, the console and the driver in `artifacts\app`.
+The first one builds the driver, unsigned, with warnings as errors and driver code analysis. The second one leaves the application, the console and the driver in `artifacts\app`. With `-SelfContained` it also includes .NET and the Windows App Runtime, so they need not be installed.
 
 ## Testing
 
