@@ -11,7 +11,7 @@
 Un cable de audio virtual para Windows 11, de código abierto. Añade un altavoz que no suena en ningún sitio y un micrófono que devuelve lo que se reproduce en él.
 
 > [!WARNING]
-> **Versión 0.0.1, en desarrollo.** El controlador se instala, suena y se desinstala bien en una máquina virtual con Windows Server 2025, pero **todavía no se ha probado en Windows 11, ni tras reiniciar, ni con Driver Verifier, ni con la integridad de memoria activada**. No lo instales en un equipo que te importe: pruébalo antes en una máquina virtual.
+> **Versión 0.0.1, en desarrollo.** El controlador se instala, suena y se desinstala bien en máquinas virtuales con Windows 11 Pro (compilación 26300) y Windows Server 2025. En Windows 11 también sigue sonando al apagar y volver a encender, con Driver Verifier y con la integridad de memoria en ejecución. **Todavía no se ha probado en un equipo real ni tiene la firma de Microsoft.** No lo instales en un equipo que te importe: pruébalo antes en una máquina virtual.
 
 **Índice:** [Para qué sirve](#para-qué-sirve) · [Cómo funciona](#cómo-funciona) · [Requisitos y firma](#requisitos-y-firma) · [Instalar y desinstalar](#instalar-y-desinstalar) · [Consola](#consola) · [Aplicación](#aplicación) · [Compilar](#compilar) · [Pruebas](#pruebas) · [Problemas](#problemas) · [Licencias](#licencias) · [Contribuir](#contribuir)
 
@@ -75,13 +75,13 @@ La instalación es todo o nada: cada paso se anota en disco y, si uno falla, se 
 
 | Orden | Qué hace |
 |---|---|
-| `estado` | Estado del dispositivo y de Windows |
+| `estado` | Estado del dispositivo y de Windows, y si una instalación se quedó a medias |
 | `instalar` | Instala el controlador. Admite `--simular`, `--paquete` y `--aceptar-controlador-de-prueba` |
 | `desinstalar` | Lo quita y comprueba que no quedan restos. Admite `--simular` |
 | `dispositivos` | Altavoces y micrófonos activos |
 | `tono` | Reproduce un tono. Admite `--frecuencia`, `--segundos`, `--volumen` y `--dispositivo` |
-| `medir` | Mide el volumen que pasa por un dispositivo |
-| `grabar archivo.wav` | Graba un altavoz, o un micrófono con `--microfono` |
+| `medir` | Mide el volumen máximo de un altavoz, o de un micrófono con `--microfono`. Admite `--segundos` y `--dispositivo` |
+| `grabar archivo.wav` | Graba un altavoz, o un micrófono con `--microfono`. Admite `--segundos` y `--dispositivo`. No sobrescribe; con Ctrl+C guarda lo grabado |
 
 Todas admiten `--json` y `--idioma es` o `en`. Si no indicas `--dispositivo`, se usa CrkwVirtualAudio y nunca tu altavoz.
 
@@ -126,7 +126,11 @@ crkwaudio grabar prueba.wav --segundos 10
 
 ![La aplicación, en un equipo sin el controlador instalado](docs/img/app-es.png)
 
-Enseña el estado, instala y quita el controlador, mide el volumen, reproduce un tono y graba cinco segundos en tu carpeta Música. Antes de instalar explica qué va a hacer; los permisos de administrador los pide Windows en ese momento. Está en español e inglés, con tema claro, oscuro o el del sistema.
+- **Controlador:** enseña el estado, instala y desinstala. Antes explica qué va a hacer; los permisos de administrador los pide Windows en ese momento. Al terminar enseña cada paso y, si algo falla, el motivo.
+- **Sonido:** con el altavoz o el micrófono que elijas, reproduce un tono, mide el volumen y graba en un archivo WAV. Se elige la frecuencia, el volumen, la duración y la carpeta, y se puede parar en cualquier momento.
+- **Accesibilidad:** todo se puede usar con el teclado (con `Alt` aparece la letra de cada botón) y cada control tiene nombre para los lectores de pantalla.
+
+Está en español e inglés, con tema claro, oscuro o el del sistema.
 
 ## Compilar
 
@@ -148,9 +152,17 @@ dotnet test --project tests\CrkwVirtualAudio.Tests
 
 Ninguna instala nada. Las primeras prueban el búfer del controlador en modo usuario, y validan el INF y el binario. Las segundas usan un Windows simulado que falla en cada paso, para comprobar que siempre se deshace todo.
 
-En cada cambio, [GitHub Actions](.github/workflows/pruebas.yml) compila todo y, en una máquina desechable, instala el controlador, reproduce un tono, lo graba por el altavoz y por el micrófono, compara frecuencia, nivel y continuidad, lo desinstala y busca restos. Lo hace dos veces seguidas.
+En cada cambio, [GitHub Actions](.github/workflows/pruebas.yml) compila todo y pasa estas pruebas. Aparte, y solo si se lanza a mano, instala el controlador en una máquina desechable, reproduce un tono, lo graba por el altavoz y por el micrófono, compara frecuencia, nivel y continuidad, lo desinstala y busca restos. Lo hace dos veces seguidas.
 
-La prueba completa, en Windows 11 y con reinicios, se hace con una sola orden en una máquina virtual de Hyper-V. Hace falta una ISO de Windows 11 x64 que incluya la edición Pro, Hyper-V ya instalado, 80 GB libres y una consola de administrador:
+La prueba completa en Windows 11 tiene dos vías. **Con QEMU** no hace falta ser administrador, pero sí QEMU, la plataforma del hipervisor de Windows y una imagen con Windows 11 ya instalado (el guion explica cómo debe ser):
+
+```powershell
+.\tests\vm\Invoke-QemuTest.ps1 -Image Windows11.qcow2
+```
+
+Trabaja sobre un disco temporal, sin ventana y sin red, y al terminar comprueba que la imagen sigue igual. Instala el controlador, compara lo que suena con lo que se graba, apaga y vuelve a encender, repite con Driver Verifier y con la integridad de memoria, desinstala y busca restos. Si el equipo va muy cargado, la máquina se para a ratos y el sonido se corta: la prueba mide esas paradas, repite la toma y solo aprueba con una limpia. Es la vía con la que se ha probado esta versión.
+
+**Con Hyper-V** la máquina se crea sola. Hace falta una ISO de Windows 11 x64 que incluya la edición Pro, Hyper-V ya instalado, 80 GB libres y una consola de administrador:
 
 ```powershell
 .\tests\vm\Invoke-VmTest.ps1 -Iso Windows11.iso -WhatIf   # dice qué falta; no cambia nada ni necesita administrador
@@ -158,9 +170,9 @@ La prueba completa, en Windows 11 y con reinicios, se hace con una sola orden en
 .\tests\vm\Remove-TestVm.ps1                              # quita solo lo que creó el anterior
 ```
 
-Crea la máquina sin red, instala Windows sin preguntar (al hacerlo se aceptan sus condiciones de licencia), guarda un punto de control y prueba: instala el controlador, compara lo que suena con lo que se graba, reinicia, repite con Driver Verifier y después con la integridad de memoria, desinstala y busca restos. Los resultados quedan en `artifacts\vm-results`. Si la repites, aprovecha la máquina ya instalada. **Aún no se ha ejecutado:** `Test-VmScripts.ps1` solo comprueba lo que se puede sin administrador.
+Crea la máquina sin red, instala Windows sin preguntar (al hacerlo se aceptan sus condiciones de licencia), guarda un punto de control y prueba: instala el controlador, compara lo que suena con lo que se graba, reinicia, repite con Driver Verifier y después con la integridad de memoria, desinstala y busca restos. Los resultados quedan en `artifacts\vm-results`. Si la repites, aprovecha la máquina ya instalada. **Esta vía aún no se ha ejecutado:** `Test-VmScripts.ps1` solo comprueba lo que se puede sin administrador.
 
-Microsoft documenta que, con la integridad de memoria activada, Windows [carga controladores con firma de prueba](https://learn.microsoft.com/windows-hardware/drivers/install/the-testsigning-boot-configuration-option) si el modo de prueba está activo, pero nunca sin firmar. Con este controlador todavía no se ha comprobado.
+Microsoft documenta que, con la integridad de memoria activada, Windows [carga controladores con firma de prueba](https://learn.microsoft.com/windows-hardware/drivers/install/the-testsigning-boot-configuration-option) si el modo de prueba está activo, pero nunca sin firmar. Con este controlador se ha comprobado en Windows 11: con la integridad de memoria en ejecución se instala, suena y se desinstala.
 
 ## Problemas
 
@@ -193,7 +205,7 @@ Abre una incidencia antes de un cambio grande. Trabaja en una rama que salga de 
 An open-source virtual audio cable for Windows 11. It adds a speaker that plays nowhere and a microphone that returns whatever is played on it.
 
 > [!WARNING]
-> **Version 0.0.1, under development.** The driver installs, plays and uninstalls correctly in a virtual machine running Windows Server 2025, but **it has not yet been tested on Windows 11, after a restart, with Driver Verifier or with memory integrity on**. Do not install it on a computer you care about: try it in a virtual machine first.
+> **Version 0.0.1, under development.** The driver installs, plays and uninstalls correctly in virtual machines running Windows 11 Pro (build 26300) and Windows Server 2025. On Windows 11 it also keeps playing after shutting down and starting again, with Driver Verifier and with memory integrity running. **It has not been tested on a real computer yet and it is not signed by Microsoft.** Do not install it on a computer you care about: try it in a virtual machine first.
 
 **Contents:** [What it is for](#what-it-is-for) · [How it works](#how-it-works) · [Requirements and signing](#requirements-and-signing) · [Installing and uninstalling](#installing-and-uninstalling) · [Console](#console) · [Application](#application) · [Building](#building) · [Testing](#testing) · [Troubleshooting](#troubleshooting) · [Licences](#licences) · [Contributing](#contributing)
 
@@ -257,13 +269,13 @@ Installation is all or nothing: every step is recorded on disk and, if one fails
 
 | Command | What it does |
 |---|---|
-| `status` | State of the device and of Windows |
+| `status` | State of the device and of Windows, and whether an installation was left unfinished |
 | `install` | Installs the driver. Accepts `--dry-run`, `--package` and `--accept-test-driver` |
 | `uninstall` | Removes it and checks that nothing is left. Accepts `--dry-run` |
 | `devices` | Active speakers and microphones |
 | `tone` | Plays a tone. Accepts `--frequency`, `--seconds`, `--volume` and `--device` |
-| `meter` | Measures the level going through a device |
-| `record file.wav` | Records a speaker, or a microphone with `--microphone` |
+| `meter` | Measures the peak level of a speaker, or of a microphone with `--microphone`. Accepts `--seconds` and `--device` |
+| `record file.wav` | Records a speaker, or a microphone with `--microphone`. Accepts `--seconds` and `--device`. Never overwrites; Ctrl+C keeps what was recorded |
 
 All of them accept `--json` and `--language es` or `en`. If you do not give a `--device`, CrkwVirtualAudio is used and never your own speaker.
 
@@ -308,7 +320,11 @@ crkwaudio record test.wav --seconds 10
 
 ![The application, on a computer without the driver installed](docs/img/app-en.png)
 
-It shows the state, installs and removes the driver, measures the level, plays a tone and records five seconds to your Music folder. Before installing it explains what it is going to do; Windows asks for administrator rights at that point. It is available in Spanish and English, with a light, dark or system theme.
+- **Driver:** shows the state, installs and uninstalls. It first explains what it is going to do; Windows asks for administrator rights at that point. When it finishes it shows every step and, if anything fails, the reason.
+- **Sound:** with the speaker or microphone you choose, it plays a tone, measures the level and records to a WAV file. You choose the frequency, the volume, the length and the folder, and can stop at any time.
+- **Accessibility:** everything can be used with the keyboard (`Alt` shows the letter of each button) and every control has a name for screen readers.
+
+It is available in Spanish and English, with a light, dark or system theme.
 
 ## Building
 
@@ -330,9 +346,17 @@ dotnet test --project tests\CrkwVirtualAudio.Tests
 
 Neither installs anything. The former tests the driver's buffer in user mode, and validates the INF and the binary. The latter uses a simulated Windows that fails at every step, to check that everything is always undone.
 
-On every change, [GitHub Actions](.github/workflows/pruebas.yml) builds everything and, on a disposable machine, installs the driver, plays a tone, records it from the speaker and the microphone, compares frequency, level and continuity, uninstalls it and looks for remains. It does so twice in a row.
+On every change, [GitHub Actions](.github/workflows/pruebas.yml) builds everything and runs these tests. Separately, and only when launched by hand, it installs the driver on a disposable machine, plays a tone, records it from the speaker and the microphone, compares frequency, level and continuity, uninstalls it and looks for remains. It does so twice in a row.
 
-The full test, on Windows 11 and with restarts, takes a single command and a Hyper-V virtual machine. It needs a Windows 11 x64 ISO that includes the Pro edition, Hyper-V already installed, 80 GB free and an administrator console:
+There are two ways to run the full test on Windows 11. **With QEMU** you do not need to be an administrator, but you do need QEMU, the Windows Hypervisor Platform and an image with Windows 11 already installed (the script explains what it must be like):
+
+```powershell
+.\tests\vm\Invoke-QemuTest.ps1 -Image Windows11.qcow2
+```
+
+It works on a temporary disk, with no window and no network, and at the end it checks that the image has not changed. It installs the driver, compares what is played with what is recorded, shuts down and starts again, repeats with Driver Verifier and with memory integrity, uninstalls and looks for remains. On a very busy computer the machine stalls now and then and the sound breaks up: the test measures those stalls, repeats the take and only passes with a clean one. This is how this version was tested.
+
+**With Hyper-V** the machine is created for you. It needs a Windows 11 x64 ISO that includes the Pro edition, Hyper-V already installed, 80 GB free and an administrator console:
 
 ```powershell
 .\tests\vm\Invoke-VmTest.ps1 -Iso Windows11.iso -WhatIf   # says what is missing; changes nothing and needs no administrator
@@ -340,9 +364,9 @@ The full test, on Windows 11 and with restarts, takes a single command and a Hyp
 .\tests\vm\Remove-TestVm.ps1                              # removes only what the previous one created
 ```
 
-It creates the machine without a network, installs Windows unattended (which accepts its licence terms), saves a checkpoint and tests: it installs the driver, compares what is played with what is recorded, restarts, repeats with Driver Verifier and then with memory integrity, uninstalls and looks for remains. The results are left in `artifacts\vm-results`. If you repeat it, it reuses the installed machine. **It has not been run yet:** `Test-VmScripts.ps1` only checks what can be checked without an administrator.
+It creates the machine without a network, installs Windows unattended (which accepts its licence terms), saves a checkpoint and tests: it installs the driver, compares what is played with what is recorded, restarts, repeats with Driver Verifier and then with memory integrity, uninstalls and looks for remains. The results are left in `artifacts\vm-results`. If you repeat it, it reuses the installed machine. **This one has not been run yet:** `Test-VmScripts.ps1` only checks what can be checked without an administrator.
 
-Microsoft documents that, with memory integrity on, Windows [loads test-signed drivers](https://learn.microsoft.com/windows-hardware/drivers/install/the-testsigning-boot-configuration-option) if test mode is active, but never unsigned ones. This has not been checked with this driver yet.
+Microsoft documents that, with memory integrity on, Windows [loads test-signed drivers](https://learn.microsoft.com/windows-hardware/drivers/install/the-testsigning-boot-configuration-option) if test mode is active, but never unsigned ones. This has been checked with this driver on Windows 11: with memory integrity running, it installs, plays and uninstalls.
 
 ## Troubleshooting
 
