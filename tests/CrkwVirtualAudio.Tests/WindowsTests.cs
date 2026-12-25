@@ -115,7 +115,7 @@ public sealed class WindowsTests : IDisposable
     {
         IOException denied = new("Core Audio error 0x80070005", unchecked((int)0x80070005));
         Exception explained = WindowsAudio.Explain(denied);
-        Assert.Contains("Micrófono", explained.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localized.Of("Micrófono", "Microphone"), explained.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Same(denied, explained.InnerException);
 
         IOException other = new("otro", unchecked((int)0x88890004));
