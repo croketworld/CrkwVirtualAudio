@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
@@ -8,6 +9,8 @@ namespace CrkwVirtualAudio.Audio;
 public sealed class WindowsAudio : IAudioSystem
 {
     private const int AccessDenied = unchecked((int)0x80070005);
+    private static readonly TimeSpan Tolerance = TimeSpan.FromMilliseconds(50);
+    private static readonly WaveFormat Format = new(48_000, 16, 2);
 
     /// <summary>Si por el nombre es un extremo de CrkwVirtualAudio.</summary>
     public static bool IsOurs(string name) => name.Contains(Product.DeviceName, StringComparison.OrdinalIgnoreCase);
@@ -62,7 +65,7 @@ public sealed class WindowsAudio : IAudioSystem
         using MMDeviceEnumerator enumerator = new();
         using MMDevice device = enumerator.GetDevice(endpointId);
         using MemoryStream samples = new(tone.Render());
-        using RawSourceWaveStream source = new(samples, new WaveFormat(48_000, 16, 2));
+        using RawSourceWaveStream source = new(samples, Format);
         using WasapiPlayer output = await new WasapiPlayerBuilder().WithDevice(device).WithLatency(100).BuildAsync().ConfigureAwait(false);
         TaskCompletionSource stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
         output.PlaybackStopped += (_, e) => Complete(stopped, e.Exception);
@@ -77,31 +80,81 @@ public sealed class WindowsAudio : IAudioSystem
     }
 
     /// <inheritdoc/>
-    public async Task<RecordingResult> RecordAsync(string endpointId, string path, TimeSpan duration, CancellationToken cancellationToken)
+    public async Task<float> MeasureAsync(string endpointId, TimeSpan duration, CancellationToken cancellationToken)
     {
-        using MMDeviceEnumerator enumerator = new();
-        using MMDevice device = enumerator.GetDevice(endpointId);
-        WasapiRecorderBuilder builder = new WasapiRecorderBuilder().WithDevice(device).WithFormat(new WaveFormat(48_000, 16, 2));
-        using WasapiRecorder capture = await (device.DataFlow == DataFlow.Render ? builder.WithLoopbackCapture() : builder).BuildAsync().ConfigureAwait(false);
         try
         {
-            return await CaptureAsync(capture, path, duration, cancellationToken).ConfigureAwait(false);
+            using WasapiRecorder capture = await OpenAsync(endpointId).ConfigureAwait(false);
+            float peak = 0;
+            _ = await ListenAsync(capture, (buffer, _) => peak = Math.Max(peak, PeakOf(buffer)), duration, cancellationToken).ConfigureAwait(false);
+            return peak;
         }
         catch (CoreAudioException error) when (error.HResult == AccessDenied)
         {
-            // Windows lo deniega al empezar, con el archivo recién creado y vacío: se quita para poder repetir.
-            File.Delete(path);
             throw Explain(error);
         }
     }
 
-    private static async Task<RecordingResult> CaptureAsync(WasapiRecorder capture, string path, TimeSpan duration, CancellationToken cancellationToken)
+    /// <inheritdoc/>
+    public async Task<RecordingResult> RecordAsync(string endpointId, string path, TimeSpan duration, CancellationToken cancellationToken)
     {
-        using FileStream file = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-        using WaveFileWriter writer = new(file, capture.WaveFormat);
+        bool created = false;
+        try
+        {
+            using WasapiRecorder capture = await OpenAsync(endpointId).ConfigureAwait(false);
+            using FileStream file = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+            created = true;
+            using WaveFileWriter writer = new(file, Format);
+            float peak = 0;
+            TimeSpan elapsed = await ListenAsync(
+                capture,
+                (buffer, at) =>
+                {
+                    WriteSilence(writer, MissingFrames(at, writer.Length / Format.BlockAlign, Tolerance));
+                    writer.Write(buffer);
+                    peak = Math.Max(peak, PeakOf(buffer));
+                },
+                duration,
+                cancellationToken).ConfigureAwait(false);
+            WriteSilence(writer, MissingFrames(elapsed, writer.Length / Format.BlockAlign, TimeSpan.Zero));
+            return new(path, writer.TotalTime.TotalSeconds, peak);
+        }
+        catch (CoreAudioException error) when (error.HResult == AccessDenied)
+        {
+            // Windows lo deniega al empezar, con el archivo recién creado y vacío: se quita para poder repetir.
+            if (created)
+            {
+                File.Delete(path);
+            }
+
+            throw Explain(error);
+        }
+    }
+
+    /// <summary>
+    /// Cuadros de silencio que faltan para que lo grabado siga el reloj: cuando no suena nada, Windows no entrega datos.
+    /// Por debajo de la tolerancia es solo que los bloques no llegan a la vez.
+    /// </summary>
+    internal static long MissingFrames(TimeSpan elapsed, long written, TimeSpan tolerance)
+    {
+        long missing = (long)(elapsed.TotalSeconds * Format.SampleRate) - written;
+        return missing > tolerance.TotalSeconds * Format.SampleRate ? missing : 0;
+    }
+
+    private static async Task<WasapiRecorder> OpenAsync(string endpointId)
+    {
+        using MMDeviceEnumerator enumerator = new();
+        using MMDevice device = enumerator.GetDevice(endpointId);
+        WasapiRecorderBuilder builder = new WasapiRecorderBuilder().WithDevice(device).WithFormat(Format);
+        return await (device.DataFlow == DataFlow.Render ? builder.WithLoopbackCapture() : builder).BuildAsync().ConfigureAwait(false);
+    }
+
+    // Entrega cada bloque con el momento en que empieza. Devuelve cuánto ha durado: menos de lo pedido si se cancela.
+    private static async Task<TimeSpan> ListenAsync(WasapiRecorder capture, Action<ReadOnlySpan<byte>, TimeSpan> receive, TimeSpan duration, CancellationToken cancellationToken)
+    {
         TaskCompletionSource stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        float peak = 0;
-        capture.DataAvailable += (buffer, flags, _, _) =>
+        TimeSpan start = Now();
+        capture.DataAvailable += (buffer, flags, _, position) =>
         {
             // Con esta señal, lo que hay en el búfer no vale: es silencio.
             if (flags.HasFlag(AudioClientBufferFlags.Silent))
@@ -109,18 +162,27 @@ public sealed class WindowsAudio : IAudioSystem
                 buffer = new byte[buffer.Length];
             }
 
-            writer.Write(buffer);
-            peak = Math.Max(peak, PeakOf(buffer));
+            receive(buffer, (position > 0 ? TimeSpan.FromTicks(position) : Now()) - start);
         };
         capture.RecordingStopped += (_, e) => Complete(stopped, e.Exception);
         capture.StartRecording();
         await Task.WhenAny(Task.Delay(duration, cancellationToken), stopped.Task).ConfigureAwait(false);
+        TimeSpan elapsed = cancellationToken.IsCancellationRequested ? Now() - start : duration;
         capture.StopRecording();
         await stopped.Task.ConfigureAwait(false);
+        return elapsed < duration ? elapsed : duration;
+    }
 
-        // Sin nada sonando, Windows no entrega datos: ese tiempo es silencio.
-        PadWithSilence(writer, duration, cancellationToken);
-        return new(path, writer.TotalTime.TotalSeconds, peak);
+    // El mismo reloj, en las mismas unidades de 100 ns, con el que Windows marca cada bloque.
+    private static TimeSpan Now() => Stopwatch.GetElapsedTime(0);
+
+    private static void WriteSilence(WaveFileWriter writer, long frames)
+    {
+        byte[] silence = new byte[Format.AverageBytesPerSecond];
+        for (long left = frames * Format.BlockAlign; left > 0; left -= silence.Length)
+        {
+            writer.Write(silence, 0, (int)Math.Min(left, silence.Length));
+        }
     }
 
     /// <summary>Volumen máximo de un bloque de muestras de 16 bits.</summary>
@@ -141,21 +203,6 @@ public sealed class WindowsAudio : IAudioSystem
             "Windows no deja usar el micrófono. Permítelo en Configuración > Privacidad y seguridad > Micrófono, también para las aplicaciones de escritorio.",
             "Windows does not allow the microphone to be used. Allow it in Settings > Privacy & security > Microphone, for desktop apps too."),
         denied);
-
-    private static void PadWithSilence(WaveFileWriter writer, TimeSpan duration, CancellationToken cancellationToken)
-    {
-        if (cancellationToken.IsCancellationRequested)
-        {
-            return;
-        }
-
-        long missing = (long)((duration - writer.TotalTime).TotalSeconds * writer.WaveFormat.SampleRate) * writer.WaveFormat.BlockAlign;
-        byte[] silence = new byte[writer.WaveFormat.AverageBytesPerSecond];
-        for (; missing > 0; missing -= silence.Length)
-        {
-            writer.Write(silence, 0, (int)Math.Min(missing, silence.Length));
-        }
-    }
 
     private static void Complete(TaskCompletionSource source, Exception? error)
     {

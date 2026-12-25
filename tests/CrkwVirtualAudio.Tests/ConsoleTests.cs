@@ -9,6 +9,7 @@ public sealed class ConsoleTests : IDisposable
 {
     private readonly FakeSystem _system = new();
     private readonly FakeAudio _audio = new();
+    private readonly FakeJournal _journal = new();
     private readonly StringWriter _output = new();
     private readonly StringWriter _errors = new();
 
@@ -118,11 +119,98 @@ public sealed class ConsoleTests : IDisposable
     [InlineData("estado --idioma", null)]
     public void Lee_el_idioma(string command, string? language) => Assert.Equal(language, CommandTree.ReadLanguage(command.Split(' ')));
 
+    [Theory]
+    [InlineData("es", "medir", "Volumen máximo")]
+    [InlineData("en", "meter", "Peak level")]
+    [InlineData("es", "tono", "Tono de 440 Hz")]
+    [InlineData("en", "tone", "440 Hz tone")]
+    [InlineData("es", "dispositivos", "Altavoces (Realtek) (predeterminado)")]
+    [InlineData("en", "devices", "Microphones")]
+    [InlineData("es", "estado", "no instalado")]
+    [InlineData("en", "status", "not installed")]
+    [InlineData("es", "instalar --simular", "[se haría] Crear el dispositivo")]
+    [InlineData("en", "install --dry-run", "[planned] Create the device")]
+    [InlineData("es", "desinstalar", "No hay nada instalado.")]
+    [InlineData("en", "uninstall", "Nothing is installed.")]
+    public async Task Cada_orden_se_explica_en_los_dos_idiomas(string language, string command, string expected)
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        Assert.Equal(ExitCode.Success, await Run(command));
+        Assert.Contains(expected, _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("es", "instalado, versión 0.0.1.0")]
+    [InlineData("en", "installed, version 0.0.1.0")]
+    public async Task El_estado_dice_la_version_instalada(string language, string expected)
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        _ = await Run("instalar");
+        _ = await Run("estado");
+        Assert.Contains(expected, _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains(FakeAudio.OurMicrophone.Name, _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task El_estado_ensena_lo_que_quedo_a_medias()
+    {
+        _system.FailAt = "BindDriver";
+        _ = _system.AlwaysFail.Add("RemoveDevice");
+        Assert.Equal(ExitCode.Incomplete, await Run("instalar"));
+        Assert.Equal(ExitCode.Success, await Run("estado"));
+        Assert.Contains(Localized.Of("se quedó a medias", "left unfinished"), _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("fallo en RemoveDevice", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sin_servicio_de_sonido_el_estado_lo_dice_y_las_demas_devuelven_1()
+    {
+        _audio.Broken = true;
+        Assert.Equal(ExitCode.Success, await Run("estado"));
+        Assert.Contains("sin servicio", _output.ToString(), StringComparison.Ordinal);
+        Assert.Equal(ExitCode.Error, await Run("dispositivos"));
+        Assert.Contains("sin servicio", _errors.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Si_hay_que_reiniciar_devuelve_10()
+    {
+        _system.NeedsRestart = true;
+        Assert.Equal(ExitCode.RestartRequired, await Run("instalar"));
+    }
+
+    [Fact]
+    public async Task Medir_y_grabar_usan_el_altavoz_o_el_microfono_y_el_tiempo_pedido()
+    {
+        _ = await Run("medir --segundos 0,5");
+        _ = await Run("medir --microfono");
+        Assert.Equal([("ours-out", 0.5), ("ours-in", 3)], _audio.Measures);
+
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        Assert.Equal(ExitCode.Success, await RunArgs("grabar", path, "--microfono", "--segundos", "7"));
+        Assert.Equal(("ours-in", path, 7), Assert.Single(_audio.Recordings));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("estado")]
+    [InlineData("instalar")]
+    [InlineData("desinstalar")]
+    [InlineData("dispositivos")]
+    [InlineData("tono")]
+    [InlineData("medir")]
+    [InlineData("grabar")]
+    public async Task Cada_orden_tiene_ayuda(string command)
+    {
+        Assert.Equal(ExitCode.Success, await Run($"{command} --help"));
+        Assert.Contains("--json", _output.ToString(), StringComparison.Ordinal);
+    }
+
     private Task<int> Run(string command) => RunArgs(command.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     private Task<int> RunArgs(params string[] args)
     {
         _ = _output.GetStringBuilder().Clear();
-        return new CommandTree(new VirtualAudio(_system, _audio, () => new FakeJournal(), TimeSpan.Zero), _output, _errors).RunAsync(args);
+        return new CommandTree(new VirtualAudio(_system, _audio, () => _journal, TimeSpan.Zero, () => _journal.Entries.LastOrDefault()), _output, _errors).RunAsync(args);
     }
 }

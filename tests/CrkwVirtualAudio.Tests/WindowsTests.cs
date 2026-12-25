@@ -102,6 +102,38 @@ public sealed class WindowsTests : IDisposable
     }
 
     [Fact]
+    public void Un_registro_que_falta_o_esta_roto_no_estorba()
+    {
+        string path = Path.Combine(_folder.FullName, "journal.json");
+        Assert.Null(FileJournal.Read(path));
+        File.WriteAllText(path, "{ a medias");
+        Assert.Null(FileJournal.Read(path));
+        new FileJournal(path).Write(new("install", DateTimeOffset.Now, false, [], [], "motivo"));
+        Assert.Equal("motivo", FileJournal.Read(path)?.Error);
+    }
+
+    // Lo grabado, en cuadros de 48 kHz, tiene que seguir el reloj aunque Windows no entregue los silencios.
+    [Theory]
+    [InlineData(1000, 0, 48_000)]
+    [InlineData(1000, 24_000, 24_000)]
+    [InlineData(1000, 46_000, 0)]
+    [InlineData(1000, 48_100, 0)]
+    [InlineData(-5, 0, 0)]
+    public void Los_silencios_se_rellenan(int elapsed, long written, long expected) =>
+        Assert.Equal(expected, WindowsAudio.MissingFrames(TimeSpan.FromMilliseconds(elapsed), written, TimeSpan.FromMilliseconds(50)));
+
+    [Theory]
+    [InlineData(19, 1, 0.1)]
+    [InlineData(20_001, 1, 0.1)]
+    [InlineData(440, 0, 0.1)]
+    [InlineData(440, 61, 0.1)]
+    [InlineData(440, 1, 0.51)]
+    [InlineData(440, 1, -0.1)]
+    [InlineData(double.NaN, 1, 0.1)]
+    public void Un_tono_fuera_de_los_limites_no_vale(double frequency, double seconds, double volume) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ToneOptions(frequency, seconds, volume));
+
+    [Fact]
     public void El_tono_empieza_y_acaba_en_silencio_y_no_pasa_del_volumen()
     {
         byte[] tone = new ToneOptions(1000, 1, 0.5).Render();

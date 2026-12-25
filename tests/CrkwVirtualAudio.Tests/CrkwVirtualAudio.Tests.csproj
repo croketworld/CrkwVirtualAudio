@@ -18,7 +18,7 @@
 
   <!-- La lógica de la ventana no usa WinUI: se prueba sin abrirla. -->
   <ItemGroup>
-    <Compile Include="..\..\src\CrkwVirtualAudio.App\MainViewModel.cs;..\..\src\CrkwVirtualAudio.App\IElevatedConsole.cs" LinkBase="App" />
+    <Compile Include="..\..\src\CrkwVirtualAudio.App\MainViewModel.cs;..\..\src\CrkwVirtualAudio.App\DeviceChoice.cs;..\..\src\CrkwVirtualAudio.App\InstallPlan.cs;..\..\src\CrkwVirtualAudio.App\MessageKind.cs;..\..\src\CrkwVirtualAudio.App\Preferences.cs;..\..\src\CrkwVirtualAudio.App\IElevatedConsole.cs" LinkBase="App" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,3 +1,4 @@
+using CrkwVirtualAudio.Audio;
 using CrkwVirtualAudio.Installation;
 
 namespace CrkwVirtualAudio.Tests;
@@ -240,13 +241,71 @@ public sealed class InstallTests
     {
         using Mutex other = new(false, @"Global\CrkwVirtualAudio.Installation");
         Assert.True(other.WaitOne(0));
-        VirtualAudio virtualAudio = new(_system, _audio, () => _journal, TimeSpan.Zero);
+        VirtualAudio virtualAudio = new(_system, _audio, () => _journal, TimeSpan.Zero, () => null);
 
         OperationResult result = await Task.Factory.StartNew(() => virtualAudio.Install(new("paquete")), TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
         Assert.Equal(Outcome.Refused, result.Outcome);
         AssertUntouched();
     }
+
+    [Fact]
+    public void Sin_servicio_de_sonido_se_instala_y_se_desinstala_igual()
+    {
+        _audio.Broken = true;
+        OperationResult installed = Install();
+        Assert.Equal(Outcome.Done, installed.Outcome);
+        Assert.Contains("sin servicio", Assert.Single(installed.Warnings), StringComparison.Ordinal);
+
+        Assert.Equal(Outcome.Done, Installer().Uninstall().Outcome);
+        Assert.True(_system.ReadInstalled().IsEmpty);
+    }
+
+    [Fact]
+    public void El_registro_guarda_el_primer_error()
+    {
+        _system.FailAt = "CreateDevice";
+        _ = _system.AlwaysFail.Add("RemovePackage");
+        _ = Install();
+        Assert.Contains("CreateDevice", _journal.Entries[^1].Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void El_estado_avisa_de_lo_que_se_quedo_a_medias()
+    {
+        VirtualAudio virtualAudio = new(_system, _audio, () => _journal, TimeSpan.Zero, () => _journal.Entries.LastOrDefault());
+        Assert.Null(virtualAudio.ReadStatus().Unfinished);
+
+        _system.FailAt = "BindDriver";
+        _ = _system.AlwaysFail.Add("RemoveDevice");
+        Assert.Equal(Outcome.Incomplete, virtualAudio.Install(new("paquete")).Outcome);
+        Assert.Equal("install", virtualAudio.ReadStatus().Unfinished?.Operation);
+
+        _system.AlwaysFail.Clear();
+        Assert.Equal(Outcome.Done, virtualAudio.Uninstall().Outcome);
+        Assert.Null(virtualAudio.ReadStatus().Unfinished);
+    }
+
+    [Fact]
+    public void El_estado_se_puede_leer_sin_servicio_de_sonido()
+    {
+        _audio.Broken = true;
+        Status status = new VirtualAudio(_system, _audio, () => _journal, TimeSpan.Zero, () => null).ReadStatus();
+        Assert.Empty(status.Endpoints);
+        Assert.Contains("sin servicio", status.AudioProblem, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, EndpointKind.Output, "ours-out")]
+    [InlineData(null, EndpointKind.Input, "ours-in")]
+    [InlineData("real", EndpointKind.Output, "real")]
+    [InlineData("altavoces (REALTEK)", null, "real")]
+    [InlineData("realtek", null, "real")]
+    [InlineData("realtek", EndpointKind.Input, null)]
+    [InlineData("CroketWorld", null, null)]
+    [InlineData("no existe", null, null)]
+    public void Busca_un_dispositivo_por_su_nombre_o_identificador(string? name, EndpointKind? kind, string? expected) =>
+        Assert.Equal(expected, new VirtualAudio(_system, _audio, () => _journal, TimeSpan.Zero, () => null).FindEndpoint(name, kind)?.Id);
 
     private DriverInstaller Installer() => new(_system, _audio, OpenJournal, TimeSpan.Zero);
 

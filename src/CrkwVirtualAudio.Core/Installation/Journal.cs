@@ -31,7 +31,21 @@ public enum StepStatus
 /// <param name="Description">Qué hace.</param>
 /// <param name="Status">Cómo está.</param>
 /// <param name="Detail">Dato útil: el paquete creado o el error.</param>
-public sealed record StepRecord(string Id, string Description, StepStatus Status, string? Detail = null);
+public sealed record StepRecord(string Id, string Description, StepStatus Status, string? Detail = null)
+{
+    /// <summary>Una línea legible, como «[hecho] Crear el dispositivo».</summary>
+    public string Describe() => $"[{StatusName}] {Description}{(string.IsNullOrEmpty(Detail) ? "" : $": {Detail}")}";
+
+    private string StatusName => Status switch
+    {
+        StepStatus.Planned => Localized.Of("se haría", "planned"),
+        StepStatus.Started => Localized.Of("empezado", "started"),
+        StepStatus.Done => Localized.Of("hecho", "done"),
+        StepStatus.Failed => Localized.Of("fallo", "failed"),
+        StepStatus.Undone => Localized.Of("deshecho", "undone"),
+        _ => Localized.Of("sin deshacer", "not undone"),
+    };
+}
 
 /// <summary>Registro en disco de una operación. Se escribe antes y después de cada paso.</summary>
 public interface IJournal
@@ -46,13 +60,27 @@ public interface IJournal
 /// <param name="Finished">Si terminó, bien o deshecha.</param>
 /// <param name="Steps">Pasos.</param>
 /// <param name="DefaultsBefore">Extremos predeterminados antes de empezar.</param>
-public sealed record JournalEntry(string Operation, DateTimeOffset StartedAt, bool Finished, IReadOnlyList<StepRecord> Steps, IReadOnlyList<Audio.DefaultEndpoint> DefaultsBefore);
+/// <param name="Error">Primer error, si lo ha habido.</param>
+public sealed record JournalEntry(string Operation, DateTimeOffset StartedAt, bool Finished, IReadOnlyList<StepRecord> Steps, IReadOnlyList<Audio.DefaultEndpoint> DefaultsBefore, string? Error = null);
 
 /// <summary>Registro en un archivo JSON.</summary>
 /// <param name="path">Ruta del archivo. Su carpeta debe existir.</param>
 public sealed class FileJournal(string path) : IJournal
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    /// <summary>Lee la última operación, o <c>null</c> si no hay ninguna o no se puede leer.</summary>
+    public static JournalEntry? Read(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? JsonSerializer.Deserialize<JournalEntry>(File.ReadAllText(path), Options) : null;
+        }
+        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     /// <inheritdoc/>
     public void Write(JournalEntry entry)

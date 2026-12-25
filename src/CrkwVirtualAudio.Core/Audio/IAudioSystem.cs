@@ -43,7 +43,10 @@ public interface IAudioSystem
     /// <summary>Extremos predeterminados de cada uso.</summary>
     IReadOnlyList<DefaultEndpoint> Defaults();
 
-    /// <summary>Volumen que pasa ahora por un extremo, de 0 a 1.</summary>
+    /// <summary>Volumen máximo, de 0 a 1, que pasa por un extremo durante un tiempo. Escucha también los micrófonos. Si se cancela, vale lo medido hasta entonces.</summary>
+    Task<float> MeasureAsync(string endpointId, TimeSpan duration, CancellationToken cancellationToken);
+
+    /// <summary>Volumen que pasa ahora por un extremo, de 0 a 1. En un micrófono es 0 mientras ningún programa lo escuche.</summary>
     float ReadPeak(string endpointId);
 
     /// <summary>Reproduce un tono en una salida.</summary>

@@ -93,24 +93,55 @@ internal sealed class FakeAudio : IAudioSystem
 
     public List<(string Id, ToneOptions Tone)> Tones { get; } = [];
 
-    public IReadOnlyList<AudioEndpoint> List() => Endpoints;
+    /// <summary>Si el servicio de sonido de Windows está parado.</summary>
+    public bool Broken { get; set; }
+
+    /// <summary>Si el sonido no acaba hasta que se para.</summary>
+    public bool Endless { get; set; }
+
+    public List<(string Id, double Seconds)> Measures { get; } = [];
+
+    public List<(string Id, string Path, double Seconds)> Recordings { get; } = [];
+
+    public IReadOnlyList<AudioEndpoint> List() => Broken ? throw new InvalidOperationException("sin servicio") : Endpoints;
 
     public IReadOnlyList<DefaultEndpoint> Defaults()
     {
+        if (Broken)
+        {
+            throw new InvalidOperationException("sin servicio");
+        }
+
         AudioEndpoint current = SwitchesDefault && _defaultReads++ > 0 ? OurSpeaker : Speaker;
         return [new(EndpointKind.Output, "Multimedia", current.Id, current.Name)];
     }
 
     public float ReadPeak(string endpointId) => 0.25f;
 
-    public Task PlayToneAsync(string endpointId, ToneOptions tone, CancellationToken cancellationToken)
+    public async Task PlayToneAsync(string endpointId, ToneOptions tone, CancellationToken cancellationToken)
     {
         Tones.Add((endpointId, tone));
-        return Task.CompletedTask;
+        await WaitAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
-    public Task<RecordingResult> RecordAsync(string endpointId, string path, TimeSpan duration, CancellationToken cancellationToken) =>
-        Task.FromResult(new RecordingResult(path, duration.TotalSeconds, 0.5f));
+    public async Task<float> MeasureAsync(string endpointId, TimeSpan duration, CancellationToken cancellationToken)
+    {
+        Measures.Add((endpointId, duration.TotalSeconds));
+        await WaitAsync(cancellationToken);
+        return 0.25f;
+    }
+
+    // Como el de verdad: si se para, vale lo grabado hasta entonces.
+    public async Task<RecordingResult> RecordAsync(string endpointId, string path, TimeSpan duration, CancellationToken cancellationToken)
+    {
+        Recordings.Add((endpointId, path, duration.TotalSeconds));
+        await WaitAsync(cancellationToken);
+        return new(path, cancellationToken.IsCancellationRequested ? 1 : duration.TotalSeconds, 0.5f);
+    }
+
+    private Task WaitAsync(CancellationToken cancellationToken) =>
+        Endless ? Task.Delay(Timeout.Infinite, cancellationToken).ContinueWith(_ => { }, TaskScheduler.Default) : Task.CompletedTask;
 }
 
 internal sealed class FakeJournal : IJournal

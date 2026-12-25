@@ -40,7 +40,7 @@ public sealed class DriverInstaller(IDriverSystem system, IAudioSystem audio, Fu
             return new(Decide(checks), options.Simulate, checks, options.Simulate ? Plan(steps) : [], [], [], null);
         }
 
-        IReadOnlyList<DefaultEndpoint> before = audio.Defaults();
+        IReadOnlyList<DefaultEndpoint> before = AudioQuery.Try(audio.Defaults, out string? silent);
         Transaction transaction = new("install", openJournal(), before);
         foreach (Step step in steps)
         {
@@ -52,7 +52,7 @@ public sealed class DriverInstaller(IDriverSystem system, IAudioSystem audio, Fu
         }
 
         Exception? unsaved = transaction.Finish();
-        IReadOnlyList<string> warnings = [.. CompareDefaults(before, waitForOurs: !restart), .. unsaved is null ? Array.Empty<string>() : [unsaved.Message]];
+        IReadOnlyList<string> warnings = [.. silent is null ? CompareDefaults(before, waitForOurs: !restart) : [silent], .. unsaved is null ? Array.Empty<string>() : [unsaved.Message]];
         return new(restart ? Outcome.RestartRequired : Outcome.Done, false, checks, transaction.Steps, warnings, [], null);
     }
 
@@ -79,7 +79,7 @@ public sealed class DriverInstaller(IDriverSystem system, IAudioSystem audio, Fu
         }
 
         // Aquí un fallo no detiene el resto: cuanto más se quite, mejor.
-        Transaction transaction = new("uninstall", openJournal(), audio.Defaults());
+        Transaction transaction = new("uninstall", openJournal(), AudioQuery.Try(audio.Defaults, out _));
         List<Exception> errors = [.. steps.Select(step => transaction.Run(step.Id, step.Description, step.Do)).OfType<Exception>()];
         InstalledState left = system.ReadInstalled();
         Exception? unsaved = left.IsEmpty ? transaction.Finish() : null;
@@ -171,8 +171,16 @@ public sealed class DriverInstaller(IDriverSystem system, IAudioSystem audio, Fu
             yield return Localized.Of("El dispositivo funciona, pero sus extremos de sonido aún no aparecen.", "The device works, but its audio endpoints have not appeared yet.");
         }
 
-        // Windows no ofrece una API pública para elegir el predeterminado: se avisa y se explica.
-        foreach (DefaultEndpoint now in audio.Defaults())
+        foreach (string change in DefaultChanges(before, AudioQuery.Try(audio.Defaults, out _)))
+        {
+            yield return change;
+        }
+    }
+
+    // Windows no ofrece una API pública para elegir el predeterminado: se avisa y se explica.
+    internal static IEnumerable<string> DefaultChanges(IReadOnlyList<DefaultEndpoint> before, IReadOnlyList<DefaultEndpoint> after)
+    {
+        foreach (DefaultEndpoint now in after)
         {
             DefaultEndpoint? old = before.FirstOrDefault(endpoint => endpoint.Kind == now.Kind && endpoint.Role == now.Role);
             if (old is not null && old.Id != now.Id)
@@ -187,6 +195,6 @@ public sealed class DriverInstaller(IDriverSystem system, IAudioSystem audio, Fu
     private bool HasBothEndpoints()
     {
         Thread.Sleep(100);
-        return audio.List().Where(endpoint => endpoint.IsOurs).Select(endpoint => endpoint.Kind).Distinct().Count() == 2;
+        return AudioQuery.Try(audio.List, out _).Where(endpoint => endpoint.IsOurs).Select(endpoint => endpoint.Kind).Distinct().Count() == 2;
     }
 }

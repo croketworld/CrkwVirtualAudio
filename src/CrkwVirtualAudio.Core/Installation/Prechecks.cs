@@ -14,6 +14,9 @@ public static class Prechecks
     /// <summary>Comprobación de permisos.</summary>
     public const string Administrator = "administrator";
 
+    /// <summary>Comprobación de que es una máquina virtual o se ha aceptado el controlador de prueba.</summary>
+    public const string Computer = "computer";
+
     /// <summary>Evalúa todas.</summary>
     /// <param name="state">Estado de Windows.</param>
     /// <param name="package">Paquete que se quiere instalar.</param>
@@ -61,14 +64,14 @@ public static class Prechecks
     {
         if (package.Signature == PackageSignature.Microsoft)
         {
-            return new("computer", true, Localized.Of("La firma vale para cualquier equipo.", "The signature is valid on any computer."));
+            return new(Computer, true, Localized.Of("La firma vale para cualquier equipo.", "The signature is valid on any computer."));
         }
 
         return (state.IsVirtualMachine, allowTestDriver) switch
         {
-            (true, _) => new("computer", true, Localized.Of("Es una máquina virtual.", "This is a virtual machine.")),
-            (_, true) => new("computer", true, Localized.Of("Equipo real: has aceptado instalar un controlador de prueba.", "Real computer: you have accepted a test driver.")),
-            _ => new("computer", false, Localized.Of(
+            (true, _) => new(Computer, true, Localized.Of("Es una máquina virtual.", "This is a virtual machine.")),
+            (_, true) => new(Computer, true, Localized.Of("Equipo real: has aceptado instalar un controlador de prueba.", "Real computer: you have accepted a test driver.")),
+            _ => new(Computer, false, Localized.Of(
                 "Es un equipo real y el controlador es de prueba. Pruébalo antes en una máquina virtual, o acéptalo expresamente.",
                 "This is a real computer and the driver is a test one. Try it in a virtual machine first, or accept it explicitly.")),
         };

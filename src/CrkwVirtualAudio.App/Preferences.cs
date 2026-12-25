@@ -7,18 +7,21 @@ namespace CrkwVirtualAudio.App;
 /// <param name="Theme">«Default», «Light» o «Dark».</param>
 internal sealed record Preferences(string? Language = null, string Theme = "Default")
 {
-    private static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrkwVirtualAudio", "preferences.json");
+    private static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrkwVirtualAudio", "preferences.json");
 
-    public static Preferences Load()
+    /// <summary>Lee lo guardado. Lo que no valga, como un idioma que no existe, se ignora.</summary>
+    public static Preferences Load(string? path = null)
     {
-        if (!File.Exists(FilePath))
+        path ??= DefaultPath;
+        if (!File.Exists(path))
         {
             return new();
         }
 
         try
         {
-            return JsonSerializer.Deserialize<Preferences>(File.ReadAllText(FilePath)) ?? new();
+            Preferences saved = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path)) ?? new();
+            return new(saved.Language is "es" or "en" ? saved.Language : null, saved.Theme is "Light" or "Dark" ? saved.Theme : "Default");
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -26,9 +29,20 @@ internal sealed record Preferences(string? Language = null, string Theme = "Defa
         }
     }
 
-    public void Save()
+    /// <summary>Guarda. Si no se puede, la elección vale igual hasta cerrar la aplicación.</summary>
+    /// <returns>El problema, o <c>null</c>.</returns>
+    public string? Save(string? path = null)
     {
-        _ = Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+        path ??= DefaultPath;
+        try
+        {
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(this));
+            return null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return error.Message;
+        }
     }
 }

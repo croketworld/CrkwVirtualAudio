@@ -8,25 +8,30 @@ namespace CrkwVirtualAudio;
 /// <param name="System">Windows.</param>
 /// <param name="Installed">Lo instalado.</param>
 /// <param name="Endpoints">Extremos de CrkwVirtualAudio.</param>
-public sealed record Status(SystemState System, InstalledState Installed, IReadOnlyList<AudioEndpoint> Endpoints);
+/// <param name="Unfinished">Instalación o desinstalación que se quedó a medias, por ejemplo por un corte de luz, o <c>null</c>.</param>
+/// <param name="AudioProblem">Por qué no se puede consultar el sonido, o <c>null</c>.</param>
+public sealed record Status(SystemState System, InstalledState Installed, IReadOnlyList<AudioEndpoint> Endpoints, JournalEntry? Unfinished = null, string? AudioProblem = null);
 
 /// <summary>Puerta de entrada para la consola, la aplicación y el instalador.</summary>
 /// <param name="system">Windows, o un sistema simulado.</param>
 /// <param name="audio">Sonido.</param>
 /// <param name="openJournal">Abre el registro.</param>
 /// <param name="endpointWait">Cuánto se espera a que aparezcan los extremos.</param>
-public sealed class VirtualAudio(IDriverSystem system, IAudioSystem audio, Func<IJournal> openJournal, TimeSpan endpointWait)
+/// <param name="readJournal">Lee la última operación anotada.</param>
+public sealed class VirtualAudio(IDriverSystem system, IAudioSystem audio, Func<IJournal> openJournal, TimeSpan endpointWait, Func<JournalEntry?> readJournal)
 {
     private const string MutexName = @"Global\CrkwVirtualAudio.Installation";
 
     /// <summary>Usa el Windows de verdad.</summary>
     public VirtualAudio()
-        : this(new WindowsDriverSystem(), new WindowsAudio(), OpenJournal, TimeSpan.FromSeconds(15))
+        : this(new WindowsDriverSystem(), new WindowsAudio(), OpenJournal, TimeSpan.FromSeconds(15), () => FileJournal.Read(JournalPath))
     {
     }
 
     /// <summary>Carpeta del registro de instalación.</summary>
     public static string JournalFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "CrkwVirtualAudio");
+
+    private static string JournalPath => Path.Combine(JournalFolder, "journal.json");
 
     /// <summary>Carpeta del controlador que acompaña a los programas.</summary>
     public static string DefaultPackageFolder => Path.Combine(AppContext.BaseDirectory, "driver");
@@ -35,7 +40,25 @@ public sealed class VirtualAudio(IDriverSystem system, IAudioSystem audio, Func<
     public IAudioSystem Audio => audio;
 
     /// <summary>Consulta el estado.</summary>
-    public Status ReadStatus() => new(system.ReadState(), system.ReadInstalled(), [.. audio.List().Where(endpoint => endpoint.IsOurs)]);
+    public Status ReadStatus()
+    {
+        InstalledState installed = system.ReadInstalled();
+        IReadOnlyList<AudioEndpoint> endpoints = AudioQuery.Try(audio.List, out string? problem);
+
+        // Si no hay nada instalado, lo que quedara a medias ya no importa.
+        JournalEntry? unfinished = !installed.IsEmpty && ReadLastOperation() is { Finished: false } last ? last : null;
+        return new(system.ReadState(), installed, [.. endpoints.Where(endpoint => endpoint.IsOurs)], unfinished, problem);
+    }
+
+    /// <summary>Última instalación o desinstalación anotada, o <c>null</c>.</summary>
+    public JournalEntry? ReadLastOperation() => readJournal();
+
+    /// <summary>Predeterminados que han cambiado desde una operación, y cómo volver a los de antes.</summary>
+    public IReadOnlyList<string> ReadDefaultChanges(JournalEntry since)
+    {
+        ArgumentNullException.ThrowIfNull(since);
+        return [.. DriverInstaller.DefaultChanges(since.DefaultsBefore, AudioQuery.Try(audio.Defaults, out _)).Distinct()];
+    }
 
     /// <summary>Instala.</summary>
     public OperationResult Install(InstallOptions options) =>
@@ -60,7 +83,7 @@ public sealed class VirtualAudio(IDriverSystem system, IAudioSystem audio, Func<
         return matches.Count == 1 ? matches[0] : null;
     }
 
-    private static FileJournal OpenJournal() => new(Path.Combine(AdministratorFolder.Ensure(JournalFolder), "journal.json"));
+    private static FileJournal OpenJournal() => new(Path.Combine(AdministratorFolder.Ensure(JournalFolder), Path.GetFileName(JournalPath)));
 
     // Dos instalaciones a la vez se estorbarían.
     private static OperationResult Alone(Func<OperationResult> action)

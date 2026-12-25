@@ -8,6 +8,8 @@ internal sealed class Transaction(string operation, IJournal journal, IReadOnlyL
     private readonly List<StepRecord> _steps = [];
     private readonly DateTimeOffset _startedAt = DateTimeOffset.Now;
 
+    private string? _error;
+
     public IReadOnlyList<StepRecord> Steps => _steps;
 
     // Si no se puede anotar que empieza, el paso no se ejecuta.
@@ -16,6 +18,7 @@ internal sealed class Transaction(string operation, IJournal journal, IReadOnlyL
         _steps.Add(new(id, description, StepStatus.Started));
         string? detail = null;
         Exception? error = Try(Save) ?? Try(() => detail = action());
+        _error ??= error?.Message;
         _steps[^1] = _steps[^1] with { Status = error is null ? StepStatus.Done : StepStatus.Failed, Detail = error?.Message ?? detail };
         return error ?? Try(Save);
     }
@@ -33,7 +36,7 @@ internal sealed class Transaction(string operation, IJournal journal, IReadOnlyL
 
     private void Save() => Write(finished: false);
 
-    private void Write(bool finished) => journal.Write(new(operation, _startedAt, finished, [.. _steps], defaults));
+    private void Write(bool finished) => journal.Write(new(operation, _startedAt, finished, [.. _steps], defaults, _error));
 
     private static Exception? Try(Action action)
     {

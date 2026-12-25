@@ -137,14 +137,7 @@ internal sealed class CommandTree(VirtualAudio virtualAudio, TextWriter output, 
                 return ExitCode.NoDevice;
             }
 
-            float peak = 0;
-            using PeriodicTimer timer = new(TimeSpan.FromMilliseconds(50));
-            for (int left = (int)(parsed.GetValue(seconds) * 20); left > 0; left--)
-            {
-                peak = Math.Max(peak, virtualAudio.Audio.ReadPeak(endpoint.Id));
-                _ = await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
-            }
-
+            float peak = await virtualAudio.Audio.MeasureAsync(endpoint.Id, TimeSpan.FromSeconds(parsed.GetValue(seconds)), cancellationToken).ConfigureAwait(false);
             return _report.Write(new MeterReport(endpoint.Name, peak), parsed.GetValue(_json));
         });
         return command;
@@ -210,6 +203,7 @@ internal sealed class CommandTree(VirtualAudio virtualAudio, TextWriter output, 
             },
         };
     }
+
     private EndpointKind KindFrom(ParseResult parsed) => parsed.GetValue(_microphone) ? EndpointKind.Input : EndpointKind.Output;
 
     private AudioEndpoint? Find(ParseResult parsed, EndpointKind kind)

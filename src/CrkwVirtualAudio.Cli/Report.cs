@@ -25,6 +25,17 @@ internal sealed class Report(TextWriter output)
         SystemState system = status.System;
         output.WriteLine($"CrkwVirtualAudio: {DescribeInstallation(status.Installed)}");
         WriteList(status.Endpoints.Select(endpoint => $"{KindName(endpoint.Kind)}: {endpoint.Name}"));
+        if (status.AudioProblem is not null)
+        {
+            output.WriteLine($"  {status.AudioProblem}");
+        }
+
+        if (status.Unfinished is { } unfinished)
+        {
+            output.WriteLine(Localized.Of($"Aviso: una operación empezada el {unfinished.StartedAt:g} sigue en marcha o se quedó a medias. Si no hay otra en marcha, ejecuta «crkwaudio desinstalar».", $"Warning: an operation started on {unfinished.StartedAt:g} is still running or was left unfinished. If no other one is running, run 'crkwaudio uninstall'."));
+            WriteList(unfinished.Steps.Select(step => step.Describe()));
+        }
+
         output.WriteLine();
         output.WriteLine($"Windows: {Localized.Of("compilación", "build")} {system.Build}, {system.Architecture}");
         WriteList(
@@ -53,7 +64,7 @@ internal sealed class Report(TextWriter output)
         }
 
         WriteList(result.Checks.Select(check => $"[{(check.Passed ? Localized.Of("bien", "pass") : Localized.Of("no", "fail"))}] {check.Message}"));
-        WriteList(result.Steps.Select(step => $"[{StatusName(step.Status)}] {step.Description}{(string.IsNullOrEmpty(step.Detail) ? "" : $": {step.Detail}")}"));
+        WriteList(result.Steps.Select(step => step.Describe()));
         WriteList(result.Warnings.Select(warning => $"{Localized.Of("Aviso", "Warning")}: {warning}"));
         WriteList(result.Remains.Select(remain => $"{Localized.Of("Queda", "Left")}: {remain}"));
         if (result.Error is not null)
@@ -107,16 +118,6 @@ internal sealed class Report(TextWriter output)
         (Outcome.RestartRequired, _) => Localized.Of("Hecho. Reinicia Windows para terminar.", "Done. Restart Windows to finish."),
         (Outcome.RolledBack, _) => Localized.Of("Ha fallado y se ha deshecho todo.", "It failed and everything has been undone."),
         _ => Localized.Of("Ha fallado y quedan restos. Ejecuta «crkwaudio desinstalar» o sigue docs/ROLLBACK.md.", "It failed and something is left. Run 'crkwaudio uninstall' or follow docs/ROLLBACK.md."),
-    };
-
-    private static string StatusName(StepStatus status) => status switch
-    {
-        StepStatus.Planned => Localized.Of("se haría", "planned"),
-        StepStatus.Started => Localized.Of("empezado", "started"),
-        StepStatus.Done => Localized.Of("hecho", "done"),
-        StepStatus.Failed => Localized.Of("fallo", "failed"),
-        StepStatus.Undone => Localized.Of("deshecho", "undone"),
-        _ => Localized.Of("sin deshacer", "not undone"),
     };
 
     private static string KindName(EndpointKind kind) => kind == EndpointKind.Output ? Localized.Of("Altavoz", "Speaker") : Localized.Of("Micrófono", "Microphone");

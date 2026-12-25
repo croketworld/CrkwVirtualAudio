@@ -19,6 +19,7 @@ public sealed partial class VirtualAudioApp : Application
     {
         if (preferences.Language is { } language)
         {
+            CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = new CultureInfo(language);
             CultureInfo.CurrentUICulture = CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo(language);
         }
 
