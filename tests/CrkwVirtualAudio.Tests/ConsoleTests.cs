@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using CrkwVirtualAudio.Cli;
 using CrkwVirtualAudio.Installation;
@@ -59,6 +60,9 @@ public sealed class ConsoleTests : IDisposable
     [InlineData("volar")]
     [InlineData("tono --volumen 0.9")]
     [InlineData("tono --frecuencia 5")]
+    [InlineData("tono --volumen 1.000,5")]
+    [InlineData("tono --volumen NaN")]
+    [InlineData("tono --segundos 61")]
     [InlineData("medir --segundos 0")]
     [InlineData("grabar")]
     public async Task Una_orden_mal_escrita_devuelve_2(string command)
@@ -73,6 +77,18 @@ public sealed class ConsoleTests : IDisposable
         _ = await Run("tono");
         _ = await Run("tono --dispositivo Realtek");
         Assert.Equal(["ours-out", "real"], _audio.Tones.Select(tone => tone.Id));
+    }
+
+    [Theory]
+    [InlineData("es-ES", "0.25")]
+    [InlineData("es-ES", "0,25")]
+    [InlineData("en-GB", "0.25")]
+    [InlineData("en-GB", "0,25")]
+    public async Task Los_decimales_se_leen_igual_en_cualquier_idioma(string culture, string volume)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+        Assert.Equal(ExitCode.Success, await Run($"tono --volumen {volume}"));
+        Assert.Equal(0.25, Assert.Single(_audio.Tones).Tone.Volume);
     }
 
     [Fact]

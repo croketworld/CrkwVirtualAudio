@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
+using System.Globalization;
 using CrkwVirtualAudio.Audio;
 using CrkwVirtualAudio.Installation;
 
@@ -100,9 +101,9 @@ internal sealed class CommandTree(VirtualAudio virtualAudio, TextWriter output, 
 
     private Command ToneCommand()
     {
-        Option<double> frequency = new("--frecuencia", "--frequency") { Description = Localized.Of("Hercios, de 20 a 20000", "Hertz, 20 to 20000"), DefaultValueFactory = _ => 440 };
-        Option<double> seconds = Seconds(2);
-        Option<double> volume = new("--volumen", "--volume") { Description = Localized.Of("De 0 a 0.5", "From 0 to 0.5"), DefaultValueFactory = _ => 0.1 };
+        Option<double> frequency = Number("--frecuencia", "--frequency", Localized.Of("Hercios", "Hertz"), 440, 20, 20_000);
+        Option<double> seconds = Seconds(2, 60);
+        Option<double> volume = Number("--volumen", "--volume", Localized.Of("Volumen", "Volume"), 0.1, 0, ToneOptions.MaximumVolume);
         Command command = Create("tono", "tone", "Reproduce un tono de prueba", "Play a test tone");
         command.Add(_device);
         command.Add(frequency);
@@ -115,17 +116,7 @@ internal sealed class CommandTree(VirtualAudio virtualAudio, TextWriter output, 
                 return ExitCode.NoDevice;
             }
 
-            ToneOptions tone;
-            try
-            {
-                tone = new(parsed.GetValue(frequency), parsed.GetValue(seconds), parsed.GetValue(volume));
-            }
-            catch (ArgumentOutOfRangeException error)
-            {
-                await errors.WriteLineAsync(error.Message.AsMemory(), cancellationToken).ConfigureAwait(false);
-                return ExitCode.Usage;
-            }
-
+            ToneOptions tone = new(parsed.GetValue(frequency), parsed.GetValue(seconds), parsed.GetValue(volume));
             await virtualAudio.Audio.PlayToneAsync(endpoint.Id, tone, cancellationToken).ConfigureAwait(false);
             return _report.Write(new ToneReport(endpoint.Name, tone.Frequency, tone.Seconds, tone.Volume), parsed.GetValue(_json));
         });
@@ -195,19 +186,30 @@ internal sealed class CommandTree(VirtualAudio virtualAudio, TextWriter output, 
         return command;
     }
 
-    private static Option<double> Seconds(double value)
-    {
-        Option<double> option = new("--segundos", "--seconds") { Description = Localized.Of("Duración en segundos, hasta 3600", "Length in seconds, up to 3600"), DefaultValueFactory = _ => value };
-        option.Validators.Add(result =>
-        {
-            if (result.GetValueOrDefault<double>() is not (>= 0.1 and <= 3600))
-            {
-                result.AddError(Localized.Of("La duración va de 0,1 a 3600 segundos.", "The length goes from 0.1 to 3600 seconds."));
-            }
-        });
-        return option;
-    }
+    private static Option<double> Seconds(double value, double maximum = 3600) =>
+        Number("--segundos", "--seconds", Localized.Of("Duración en segundos", "Length in seconds"), value, 0.1, maximum);
 
+    // Vale el punto y la coma en cualquier idioma. Con las reglas de Windows en español, 0.25 se leería como 25.
+    private static Option<double> Number(string name, string alias, string description, double value, double minimum, double maximum)
+    {
+        string range = Localized.Of(FormattableString.Invariant($"de {minimum} a {maximum}"), FormattableString.Invariant($"from {minimum} to {maximum}"));
+        return new(name, alias)
+        {
+            Description = $"{description}, {range}",
+            DefaultValueFactory = _ => value,
+            CustomParser = result =>
+            {
+                if (double.TryParse(result.Tokens[0].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double number)
+                    && number >= minimum && number <= maximum)
+                {
+                    return number;
+                }
+
+                result.AddError(Localized.Of($"{name} va {range}.", $"{alias} goes {range}."));
+                return value;
+            },
+        };
+    }
     private EndpointKind KindFrom(ParseResult parsed) => parsed.GetValue(_microphone) ? EndpointKind.Input : EndpointKind.Output;
 
     private AudioEndpoint? Find(ParseResult parsed, EndpointKind kind)
