@@ -1,0 +1,13 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/CrkwVirtualAudio.Core/CrkwVirtualAudio.Core.csproj" />
+    <Project Path="src/CrkwVirtualAudio.Cli/CrkwVirtualAudio.Cli.csproj" />
+    <Project Path="src/CrkwVirtualAudio.App/CrkwVirtualAudio.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CrkwVirtualAudio.Tests/CrkwVirtualAudio.Tests.csproj" />
+  </Folder>
+</Solution>

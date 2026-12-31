@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>crkwaudio</AssemblyName>
+    <RootNamespace>CrkwVirtualAudio.Cli</RootNamespace>
+    <Description>Consola de CrkwVirtualAudio.</Description>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>es;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CrkwVirtualAudio.Core\CrkwVirtualAudio.Core.csproj" />
+  </ItemGroup>
+
+  <!-- El controlador, si ya está compilado con scripts\Build-Driver.ps1. -->
+  <ItemGroup>
+    <Content Include="..\..\driver\bin\Release\CrkwVirtualAudio\*" LinkBase="driver" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CrkwVirtualAudio.Tests" />
+  </ItemGroup>
+
+</Project>
