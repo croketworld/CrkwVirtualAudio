@@ -2,8 +2,9 @@ name: Pruebas
 
 on:
   push:
-    branches: [dev, feat/primera-version]
+    branches: [dev, master]
   pull_request:
+    branches: [dev, master]
   workflow_dispatch:
     inputs:
       controlador:
